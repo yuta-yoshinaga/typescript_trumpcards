@@ -194,11 +194,3 @@ test('Card ignores a type or value outside its range', () => {
   assert.equal(card.getType(), 4);
   assert.equal(card.getValue(), 13);
 });
-
-test('OldMaid uses a deck with one joker', () => {
-  const g = load();
-  const game = new g.OldMaid(4);
-  assert.equal(game.getPlayersCnt(), 4);
-  assert.equal(game.getGameEndFlag(), false);
-  assert.deepEqual(names(game.trumpCards.deck).sort(), expectedNames(1).sort());
-});

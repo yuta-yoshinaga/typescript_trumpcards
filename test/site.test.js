@@ -46,7 +46,7 @@ test('every card image is in the site', () => {
 test('the site holds only what the page needs', () => {
   assert.deepEqual(fs.readdirSync(site).sort(), ['css', 'dst', 'fonts', 'images', 'index.html', 'js']);
   assert.deepEqual(fs.readdirSync(path.join(site, 'dst')).sort(), [
-    'BlackJack.js', 'Card.js', 'OldMaid.js', 'Player.js', 'TrumpCards.js',
+    'BlackJack.js', 'Card.js', 'Player.js', 'TrumpCards.js',
   ]);
 });
 

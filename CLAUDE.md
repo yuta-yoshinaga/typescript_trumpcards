@@ -24,7 +24,7 @@ scripts/shared-hooks.sh sync <40-digit SHA>
 
 ## Architecture and generated files
 
-- `src/` contains global scripts without exports. Adding imports or exports makes TypeScript emit references to `exports`, which breaks these scripts in the page. Add new scripts to `index.html` with their dependencies first. `index.html` does not load `OldMaid.js`.
+- `src/` contains global scripts without exports. Adding imports or exports makes TypeScript emit references to `exports`, which breaks these scripts in the page. Add new scripts to `index.html` with their dependencies first.
 - On a push to `master`, `pages.yml` publishes the output of `npm run site` from `_site/` to https://yuta-yoshinaga.github.io/typescript_trumpcards/. Pushes to `develop` do not publish. If the page starts using a new file or folder, add it to `scripts/build-site.sh`; `test/site.test.js` checks the collected site.
 - On a push to `master`, `release-tag.yml` chooses the next version from Conventional Commits and creates a `v`-prefixed tag and GitHub Release (`feat` increments minor; `fix` and similar changes increment patch). Keep this file identical to `reversinodejs`. Tags without `v` are ignored, so keep `v1.0.3` as the starting point (on the same commit as `1.0.3`).
 - TypeScript is pinned to 5.9. TypeScript 7 removed the ES5 target and does not compile this project.

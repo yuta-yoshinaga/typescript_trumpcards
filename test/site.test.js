@@ -23,7 +23,7 @@ before(() => {
 after(() => fs.rmSync(temp, { recursive: true, force: true }));
 
 test('every file that index.html loads is in the site', () => {
-  const page = fs.readFileSync(path.join(site, 'index.html'), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+  const page = fs.readFileSync(path.join(site, 'index.html'), 'utf8');
   const refs = Array.from(page.matchAll(/(?:src|href)="(\.\/[^"]+)"/g), (match) => match[1].trim());
   assert.ok(refs.includes('./dst/BlackJack.js'), 'the page must still load the game');
   assert.deepEqual(refs.filter((ref) => !inSite(ref)), []);

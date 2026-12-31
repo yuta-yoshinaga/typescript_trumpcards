@@ -45,4 +45,6 @@ Run `npm run build:test` before invoking `node --test test/game.test.js` directl
 - `.claude/hooks/npm-gate.sh` runs lint, typecheck, and tests before a commit containing `.ts`, `.js`, `.mjs`, or `.cjs` files, `package.json`, `package-lock.json`, `tsconfig.json`, or `biome.json`. It needs `npm ci` to have run. `dele-receipt` does not check TypeScript changes and still reports `ok`; run `scripts/check.sh` after a delegated change.
 - Use the `land-pr` skill to prepare or land a pull request and the `mutation-proof` skill to show a test catches a regression. Use the `vacuous-test-hunter` agent to review test assertions.
 - `develop` is the default branch and pull request target. Pushes, pull request creation, and merges require the user's explicit instruction in the current session.
+- `renovate.json` has Renovate open update pull requests against `develop` on Monday mornings (Asia/Tokyo). It never merges them, and it keeps TypeScript below 6. CI does not test `deploy.yml` and `codeql-analysis.yml`, so read those updates before merging.
+- GitHub rulesets protect `develop` and `master`: change them through a pull request that passes `Hook Tests`, `Lint`, and `Tests`. Keep these names the same in `ci.yml`, the ruleset, and `merge-gate.sh`.
 - Use Conventional Commits: `<type>[optional scope]: <description>`.

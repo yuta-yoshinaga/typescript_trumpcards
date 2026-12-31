@@ -7,7 +7,7 @@ This repository is a browser Blackjack game. `index.html` loads compiled scripts
 ## Requirements and commands
 
 - Node.js version is set in `.node-version`; use npm. Repository hooks use `jq` and `python3`.
-- `npm ci` installs the locked dependencies.
+- `npm ci` installs the locked dependencies. jQuery, Bootstrap, and Bootswatch are npm dependencies; `npm run build` copies them into `dst/lib/`. Do not commit these copies. Renovate opens updates, and Browser Tests check the page. Add a theme by adding its radio input to `index.html`.
 
 ```sh
 npm run build

@@ -4,7 +4,7 @@
   "private": true,
   "license": "MIT",
   "scripts": {
-    "build": "tsc -p src --outDir dst",
+    "build": "tsc -p src --outDir dst && bash scripts/build-libraries.sh",
     "typecheck": "tsc -p src --noEmit",
     "lint": "biome lint --error-on-warnings",
     "pretest": "npm run build",
@@ -20,5 +20,10 @@
     "@biomejs/biome": "2.6.12",
     "playwright": "1.66.1",
     "typescript": "7.1.2"
+  },
+  "dependencies": {
+    "bootstrap": "5.3.9",
+    "bootswatch": "5.3.8",
+    "jquery": "4.1.0"
   }
 }

@@ -1,5 +1,6 @@
 body{
-    height: 100%;
+    min-height: 100%;
+    margin: 0;
 }
 
 .trumpcards_field{
@@ -7,11 +8,20 @@ body{
     background-color: #008000;
 }
 
+/* Rows have negative side margins, which would scroll the page sideways. */
+.trumpcards_field .row{
+    margin: 0 0 12px;
+}
+
 .btn_field{
-    margin: 20px auto;
+    margin: 20px 0;
+}
+
+.btn_field .col-3{
+    padding-right: 0;
 }
 
 /* The image files are larger than the size to show. */
-.trumpcards_field .img-responsive{
+.trumpcards_field .img-fluid{
     width: 200px;
 }

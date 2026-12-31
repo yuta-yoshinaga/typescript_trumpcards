@@ -36,8 +36,12 @@
     },
     {
       "description": "TypeDoc does not support TypeScript 7 yet",
-      "matchManagers": ["npm"],
-      "matchFileNames": ["typedoc/package.json"],
+      "matchManagers": [
+        "npm"
+      ],
+      "matchFileNames": [
+        "typedoc/package.json"
+      ],
       "matchDepNames": [
         "typescript"
       ],
@@ -60,6 +64,18 @@
       ],
       "groupName": "pages actions",
       "groupSlug": "pages-actions"
+    },
+    {
+      "matchPackageNames": [
+        "bootstrap",
+        "bootswatch"
+      ],
+      "groupName": "bootstrap",
+      "groupSlug": "bootstrap",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "description": "The themes are built on Bootstrap, so a major version must move together"
     }
   ]
 }

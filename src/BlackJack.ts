@@ -238,6 +238,9 @@ class BlackJack
 				if(score1 == 21 && this.player.getCardsCnt() == 2 && this.dealer.getCardsCnt() != 2){
 					// *** プレイヤーのみがピュアブラックジャックならプレイヤーの勝ち *** //
 					res = 1;
+				}else if(score2 == 21 && this.dealer.getCardsCnt() == 2 && this.player.getCardsCnt() != 2){
+					// *** ディーラーのみがピュアブラックジャックならプレイヤーの負け *** //
+					res = -1;
 				}
 			}else if(diff1 < diff2){
 				// *** プレイヤーの方が21に近いので勝ち *** //

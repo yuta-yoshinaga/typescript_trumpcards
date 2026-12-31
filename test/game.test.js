@@ -69,7 +69,7 @@ test('getScore counts only the given number of cards', () => {
   assert.equal(new g.BlackJack().getScore(cards(g, [2, 3, 10]), 2), 5);
 });
 
-// The last two rows differ: only the player's natural beats a drawn 21.
+// A natural (21 with two cards) beats a drawn 21, for either side.
 for (const [player, dealer, expected] of [
   [[10, 10, 2], [10, 10, 5], -1],
   [[10, 10, 2], [10, 10], -1],
@@ -80,7 +80,7 @@ for (const [player, dealer, expected] of [
   [[7, 7, 7], [5, 6, 10], 0],
   [[1, 13], [1, 12], 0],
   [[1, 13], [7, 7, 7], 1],
-  [[7, 7, 7], [1, 13], 0],
+  [[7, 7, 7], [1, 13], -1],
 ]) {
   test(`gameJudgment of [${player}] against [${dealer}] is ${expected}`, () => {
     assert.equal(newGame(player, dealer).gameJudgment(), expected);

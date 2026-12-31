@@ -1,4 +1,14 @@
-import { BlackJack, DECK_PENETRATION, DEFAULT_CHIPS, Phase, RuleError, SurrenderRule } from './blackjack.js';
+import {
+	type BetOptions,
+	BlackJack,
+	DEFAULT_CHIPS,
+	DEFAULT_RULES,
+	Phase,
+	RuleError,
+	type SideBetResult,
+	SurrenderRule,
+	type TableRules,
+} from './blackjack.js';
 import type { Card } from './card.js';
 import { type Hand, isBlackJack, type Result, scoreOf } from './hand.js';
 
@@ -32,30 +42,28 @@ export type BlackJackResponse = {
 	doubleDownBlock: number;
 	insuranceBet: number;
 	insuranceAvailable: boolean;
-	surrenderRule: number;
+	hintEnabled: boolean;
+	suggestedAction: number;
+	deckCount: number;
+	multiHandCount: number;
+	perfectPairsBet: number;
+	twentyOnePlus3Bet: number;
+	sideBetResults?: SideBetResult[];
 	message: string;
 	messageCode?: string;
-} & typeof notYet;
+} & TableRules &
+	typeof notYet;
 
 /** 棋譜の応答です。ラウンドが終わるまでは空です。 */
 export type ActionLogResponse = { entries: BlackJack['actionLog'] };
 
 /** まだ作っていない機能の項目です。go_trumpcards の初期値を返します。 */
 const notYet = {
-	hintEnabled: false,
-	suggestedAction: 0,
-	deckCount: 1,
-	deckPenetration: DECK_PENETRATION,
-	dealerHitsSoft17: false,
-	doubleAfterSplit: true,
 	countingEnabled: false,
 	countingSystem: 0,
 	runningCount: 0,
 	trueCount: 0,
 	cpuPlayerCount: 0,
-	multiHandCount: 1,
-	perfectPairsBet: 0,
-	twentyOnePlus3Bet: 0,
 };
 
 /** ラウンドの結果ごとの文と翻訳キーです。 */
@@ -65,10 +73,23 @@ const resultMessages = {
 	'-1': { message: 'It is your loss.', messageCode: 'blackjack.result.lose' },
 };
 
+/** コマンドに付ける値です。reset には卓のルール、bet には BetOptions の値を付けられます。 */
+type CommandOptions = { amount?: number } & BetOptions & Partial<TableRules>;
+
+/** リセットします。卓のルールを 1 つでも渡すと、渡さない項目は最初の値に戻します。値が誤りなら、リセットだけします。 */
+function reset(game: BlackJack, options: CommandOptions): void {
+	game.reset();
+	const names = Object.keys(DEFAULT_RULES) as (keyof TableRules)[];
+	const given = names.filter((name) => options[name] !== undefined);
+	if (given.length === 0) return;
+	game.setRules({ ...DEFAULT_RULES, ...Object.fromEntries(given.map((name) => [name, options[name]])) });
+	game.reset();
+}
+
 /** コマンド名ごとの操作です。 */
 const actions = {
-	reset: (game: BlackJack) => game.reset(),
-	bet: (game: BlackJack, amount: number) => game.bet(amount),
+	reset,
+	bet: (game: BlackJack, { amount = 0, ...betOptions }: CommandOptions) => game.bet(amount, betOptions),
 	hit: (game: BlackJack) => game.hit(),
 	stand: (game: BlackJack) => game.stand(),
 	doubledown: (game: BlackJack) => game.doubleDown(),
@@ -78,33 +99,43 @@ const actions = {
 	surrender: (game: BlackJack) => game.surrender(),
 	earlysurrender: (game: BlackJack) => game.earlySurrender(),
 	declineearlysurrender: (game: BlackJack) => game.declineEarlySurrender(),
-	setsurrenderrule: (game: BlackJack, amount: number) => game.setSurrenderRule(amount),
+	togglehint: (game: BlackJack) => {
+		game.hintEnabled = !game.hintEnabled;
+	},
+	setdeckcount: (game: BlackJack, { amount = 0 }: CommandOptions) => game.setDeckCount(amount),
+	setsurrenderrule: (game: BlackJack, { amount = 0 }: CommandOptions) => game.setRules({ surrenderRule: amount }),
+	setpenetration: (game: BlackJack, { amount = 0 }: CommandOptions) => game.setRules({ deckPenetration: amount }),
+	togglesoft17: (game: BlackJack) => game.setRules({ dealerHitsSoft17: !game.rules.dealerHitsSoft17 }),
+	toggledas: (game: BlackJack) => game.setRules({ doubleAfterSplit: !game.rules.doubleAfterSplit }),
 };
 
 /** ゲームを進めるコマンドです。名前は go_trumpcards と同じです。 */
 export type Command = keyof typeof actions;
+
+/** ゲームを作るときに選べるものです。newDeck には、使う山札を返す関数を渡せます。 */
+export type GameOptions = { chips?: number; deckCount?: number; newDeck?: (deckCount: number) => Card[] };
 
 /** go_trumpcards のサーバーと同じコマンドを受け、同じ形で答えるブラックジャックです。 */
 export class BlackJackGame {
 	/** ルールと状態 */
 	private readonly game: BlackJack;
 
-	/** ゲームを作ります。newDeck を渡すと、その並びの山札を使います。 */
-	constructor({ chips = DEFAULT_CHIPS, newDeck }: { chips?: number; newDeck?: () => Card[] } = {}) {
-		this.game = new BlackJack(chips, newDeck);
+	/** ゲームを作ります。 */
+	constructor({ chips = DEFAULT_CHIPS, deckCount = 1, newDeck }: GameOptions = {}) {
+		this.game = new BlackJack(chips, deckCount, newDeck);
 	}
 
 	/** 棋譜を返します。 */
 	exec(request: { command: 'log' }): ActionLogResponse;
 	/** ゲームを進めます。ルール上できない操作では状態を変えず、理由を message に入れて返します。 */
-	exec(request: { command: Command; amount?: number }): BlackJackResponse;
+	exec(request: { command: Command } & CommandOptions): BlackJackResponse;
 	/** コマンドを実行します。返す値を書き換えても、ゲームには影響しません。 */
-	exec({ command, amount = 0 }: { command: Command | 'log'; amount?: number }): ActionLogResponse | BlackJackResponse {
+	exec({ command, ...options }: { command: Command | 'log' } & CommandOptions): ActionLogResponse | BlackJackResponse {
 		if (command === 'log') return structuredClone({ entries: this.game.phase === Phase.end ? this.game.actionLog : [] });
 		if (!Object.hasOwn(actions, command)) throw new Error(`Unknown command: ${command}`);
 		let refusal: string | undefined;
 		try {
-			actions[command](this.game, amount);
+			actions[command](this.game, options);
 		} catch (error) {
 			if (!(error instanceof RuleError)) throw error;
 			refusal = error.message;
@@ -130,7 +161,14 @@ export class BlackJackGame {
 			doubleDownBlock: game.doubleDownBlock,
 			insuranceBet: game.insuranceBet,
 			insuranceAvailable: game.insuranceAvailable,
-			surrenderRule: game.surrenderRule,
+			...game.rules,
+			hintEnabled: game.hintEnabled,
+			suggestedAction: game.suggestedAction,
+			deckCount: game.deckCount,
+			multiHandCount: game.multiHandCount,
+			perfectPairsBet: game.perfectPairsBet,
+			twentyOnePlus3Bet: game.twentyOnePlus3Bet,
+			...(game.sideBetResults.length > 0 && { sideBetResults: game.sideBetResults }),
 			message: '',
 			...(ended && resultMessages[game.roundResult]),
 			...(refusal !== undefined && { message: refusal, messageCode: undefined }),
@@ -149,7 +187,7 @@ export class BlackJackGame {
 			isBlackJack: isBlackJack(hand.cards),
 			canSplit: hand.canSplit,
 			surrendered: hand.surrendered,
-			canSurrender: this.game.surrenderRule !== SurrenderRule.none && hand.canSurrender,
+			canSurrender: this.game.rules.surrenderRule !== SurrenderRule.none && hand.canSurrender,
 			...(ended && { result: hand.result, netChange: hand.netChange }),
 			bonusKey: '',
 			bonusAmount: 0,

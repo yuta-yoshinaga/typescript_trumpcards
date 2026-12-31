@@ -10,3 +10,8 @@ body{
 .btn_field{
     margin: 20px auto;
 }
+
+/* The image files are larger than the size to show. */
+.trumpcards_field .img-responsive{
+    width: 200px;
+}

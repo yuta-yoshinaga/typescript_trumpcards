@@ -15,7 +15,6 @@
 ///
 ////////////////////////////////////////////////////////////////////////////////
 /// <reference path="Card.ts" />
-/// <reference path="types/jquery/index.d.ts" />
 
 var DEF_CARD_CNT = (13 * 4);
 

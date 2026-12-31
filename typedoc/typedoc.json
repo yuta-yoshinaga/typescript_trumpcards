@@ -1,10 +1,15 @@
 {
   "$schema": "https://typedoc.org/schema.json",
   "name": "typescript_trumpcards",
-  "entryPoints": ["src/BlackJack.ts", "src/Card.ts", "src/Player.ts", "src/TrumpCards.ts"],
-  "tsconfig": "src/tsconfig.json",
+  "entryPoints": [
+    "../src/BlackJack.ts",
+    "../src/Card.ts",
+    "../src/Player.ts",
+    "../src/TrumpCards.ts"
+  ],
+  "tsconfig": "../src/tsconfig.json",
   "readme": "none",
-  "out": "_site/docs",
+  "out": "../_site/docs",
   "lang": "ja",
   "excludePrivate": false,
   "visibilityFilters": {

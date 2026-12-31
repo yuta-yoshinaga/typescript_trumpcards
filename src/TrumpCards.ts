@@ -25,9 +25,9 @@ var DEF_CARD_CNT = (13 * 4);
 class TrumpCards
 {
 	/** 山札 */
-	private deck: Card[];
+	private deck: Card[] = [];
 	/** 山札配った枚数 */
-	private deckDrowCnt: number;
+	private deckDrowCnt: number = 0;
 	/** 山札枚数 */
 	private deckCnt: number;
 
@@ -125,9 +125,9 @@ class TrumpCards
 	 * 山札からカードを1枚配ります。山札が尽きている場合はnullを返します。
 	 * @returns 配ったカード。山札が尽きているときは null。
 	 */
-	public drowCard(): Card
+	public drowCard(): Card | null
 	{
-		var res: Card = null;
+		var res: Card | null = null;
 		if(this.deckDrowCnt < this.deckCnt){
 			this.deck[this.deckDrowCnt].setDrowFlag(true);
 			res = this.deck[this.deckDrowCnt++];

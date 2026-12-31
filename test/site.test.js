@@ -57,8 +57,8 @@ test('a second build leaves no old file behind', () => {
   assert.equal(fs.existsSync(old), false);
 });
 
-// A wildcard in typedoc.json fails with the patched minimatch, so the sources are listed there.
+// A wildcard in typedoc/typedoc.json fails with the patched minimatch, so the sources are listed there.
 test('every source file is in the API documentation', () => {
   const sources = fs.readdirSync(path.join(root, 'src')).filter((name) => name.endsWith('.ts'));
-  assert.deepEqual(JSON.parse(read('typedoc.json')).entryPoints, sources.sort().map((name) => `src/${name}`));
+  assert.deepEqual(JSON.parse(read('typedoc/typedoc.json')).entryPoints, sources.sort().map((name) => `../src/${name}`));
 });

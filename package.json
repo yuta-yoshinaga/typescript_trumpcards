@@ -1,0 +1,20 @@
+{
+  "name": "typescript_trumpcards",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build": "tsc -p src --outDir dst --newLine crlf",
+    "build:test": "tsc -p src --outDir build",
+    "typecheck": "tsc -p src --noEmit",
+    "lint": "biome lint --error-on-warnings",
+    "pretest": "npm run build:test",
+    "precoverage": "npm run build:test",
+    "test": "node --test 'test/**/*.test.js'",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-include='build/*.js' --test-coverage-lines=80 --test-coverage-branches=80 'test/**/*.test.js'"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "typescript": "5.9.3"
+  }
+}

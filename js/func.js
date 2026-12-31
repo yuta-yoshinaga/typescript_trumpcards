@@ -11,7 +11,7 @@ function checkTheme(theme) {
 }
 
 function applyTheme(theme) {
-    $('#theme_css').attr('href', './dst/lib/theme/' + theme.toLowerCase() + '/bootstrap.min.css');
+    $('#theme_css').attr('href', './dst/lib/theme/' + encodeURIComponent(theme.toLowerCase()) + '/bootstrap.min.css');
 }
 
 $(document).ready(function () {

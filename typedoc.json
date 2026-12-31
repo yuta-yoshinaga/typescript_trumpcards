@@ -1,0 +1,29 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "name": "typescript_trumpcards",
+  "entryPoints": ["src/BlackJack.ts", "src/Card.ts", "src/Player.ts", "src/TrumpCards.ts"],
+  "tsconfig": "src/tsconfig.json",
+  "readme": "none",
+  "out": "_site/docs",
+  "lang": "ja",
+  "excludePrivate": false,
+  "visibilityFilters": {
+    "protected": true,
+    "private": true,
+    "inherited": true
+  },
+  "validation": {
+    "notExported": true,
+    "invalidLink": true,
+    "notDocumented": true
+  },
+  "requiredToBeDocumented": [
+    "Class",
+    "Constructor",
+    "Method",
+    "Property",
+    "Variable"
+  ],
+  "treatWarningsAsErrors": true,
+  "treatValidationWarningsAsErrors": true
+}

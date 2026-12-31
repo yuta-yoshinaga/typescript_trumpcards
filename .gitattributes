@@ -2,7 +2,6 @@
 .agents/** linguist-vendored
 .claude/** linguist-vendored
 css/bootstrap* linguist-vendored
-css/jquery* linguist-vendored
 css/theme/** linguist-vendored
 js/bootstrap* linguist-vendored
 js/jquery* linguist-vendored

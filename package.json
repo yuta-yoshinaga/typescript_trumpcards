@@ -11,10 +11,15 @@
     "precoverage": "npm run build",
     "test": "node --test 'test/**/*.test.js'",
     "coverage": "node --test --experimental-test-coverage --test-coverage-include='dst/*.js' --test-coverage-lines=80 --test-coverage-branches=80 'test/**/*.test.js'",
-    "site": "npm run build && bash scripts/build-site.sh"
+    "site": "npm run build && bash scripts/build-site.sh && npm run docs",
+    "docs": "typedoc"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
+    "typedoc": "0.28.20",
     "typescript": "5.9.3"
+  },
+  "overrides": {
+    "minimatch": "^11.0.9"
   }
 }

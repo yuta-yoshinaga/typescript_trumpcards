@@ -17,29 +17,28 @@
 /// <reference path="TrumpCards.ts" />
 /// <reference path="Player.ts" />
 
+/** ゲーム開始時に山札をシャッフルする回数です。 */
 var DEF_SHUFFLE_CNT = 10;
 
-////////////////////////////////////////////////////////////////////////////////
-///	@class		BlackJack
-///	@brief		ブラックジャッククラス
-///
-////////////////////////////////////////////////////////////////////////////////
+/**
+ * ブラックジャックのゲーム状態と進行を管理します。
+ */
 class BlackJack
 {
-	private trumpCards: TrumpCards;								//!< トランプカード
-	private player: Player;										//!< プレイヤー
-	private dealer: Player;										//!< ディーラー
-	private gameEndFlag: boolean;								//!< ゲーム終了フラグ
-	private theme: string;										//!< テーマ
+	/** トランプカード */
+	private trumpCards: TrumpCards;
+	/** プレイヤー */
+	private player: Player;
+	/** ディーラー */
+	private dealer: Player;
+	/** ゲーム終了フラグ */
+	private gameEndFlag: boolean;
+	/** テーマ */
+	private theme: string;
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			コンストラクタ
-	///	@fn				public constructor()
-	///	@return			ありません
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * ゲームを初期化し、プレイヤーとディーラーにカードを配ります。
+	 */
 	public constructor()
 	{
 		this.trumpCards = new TrumpCards(0);
@@ -49,14 +48,9 @@ class BlackJack
 		this.gameInit();
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			ゲーム初期化
-	///	@fn				public gameInit(): void
-	///	@return			ありません
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * ゲームを初期化し、山札をシャッフルして各プレイヤーに2枚配ります。
+	 */
 	public gameInit(): void
 	{
 		this.gameEndFlag = false;
@@ -78,14 +72,9 @@ class BlackJack
 		}
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			プレイヤーヒット
-	///	@fn				public playerHit(): void
-	///	@return			ありません
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * プレイヤーにカードを1枚配ります。合計が22以上になるとスタンドします。
+	 */
 	public playerHit(): void
 	{
 		if(this.gameEndFlag == false){
@@ -96,27 +85,17 @@ class BlackJack
 		}
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			プレイヤースタンド
-	///	@fn				public playerStand(): void
-	///	@return			ありません
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * プレイヤーのスタンドを処理し、ディーラーのターンを開始します。
+	 */
 	public playerStand(): void
 	{
 		this.dealerHit();
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			ディーラーヒット
-	///	@fn				private dealerHit(): void
-	///	@return			ありません
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * ディーラーが合計17以上になるまでカードを引きます。
+	 */
 	private dealerHit(): void
 	{
 		for(;;){
@@ -135,29 +114,20 @@ class BlackJack
 		}
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			ディーラースタンド
-	///	@fn				private dealerStand(): void
-	///	@return			ありません
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * ディーラーをスタンドさせ、ゲームを終了状態にします。
+	 */
 	private dealerStand(): void
 	{
 		this.gameEndFlag = true;
 	}
 	
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			手札から現在のスコア取得
-	///	@fn				public getScore(cards: Card[],cardsCnt: number): number
-	///	@param[in]		cards: Card[]		手札
-	///	@param[in]		cardsCnt: number	手札枚数
-	///	@return			現在のスコア
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * 手札の合計点を計算します。
+	 * @param cards - 手札
+	 * @param cardsCnt - 数える枚数（cards の先頭から）
+	 * @returns 合計点。Aは、21を超えない範囲で21に近くなるように1または11で数えます。2枚目以降のAは1、J・Q・Kは10です。
+	 */
 	public getScore(cards: Card[],cardsCnt: number): number
 	{
 		var res: number = 0;
@@ -203,18 +173,11 @@ class BlackJack
 		return res;
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			ゲーム勝敗判定
-	///	@fn				public gameJudgment(): boolean
-	///	@return			ゲーム勝敗判定
-	///					- 1 : プレイヤーの勝利
-	///					- 0 : 引き分け
-	///					- -1 : プレイヤーの敗北
-	///
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * プレイヤーとディーラーの手札を比べて勝敗を決めます。
+	 * 21で並んだときは、最初の2枚だけで21の側が勝ちます。プレイヤーが21を超えたときは、ディーラーの手札に関係なくプレイヤーの負けです。
+	 * @returns 1: プレイヤーの勝ち、0: 引き分け、-1: プレイヤーの負け
+	 */
 	public gameJudgment(): number
 	{
 		var res: number = 0;
@@ -253,93 +216,64 @@ class BlackJack
 		return res;
 	}
 	
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			ゲッター
-	///	@fn				public getPlayerCards(): Card[]
-	///	@return			プレイヤーカード
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * プレイヤーの手札を取得します。
+	 * @returns プレイヤーの手札
+	 */
 	public getPlayerCards(): Card[]
 	{
 		return this.player.getCards();
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			ゲッター
-	///	@fn				public getPlayerCardsCnt(): number
-	///	@return			プレイヤーカード枚数
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * プレイヤーの手札の枚数を取得します。
+	 * @returns プレイヤーの手札の枚数
+	 */
 	public getPlayerCardsCnt(): number
 	{
 		return this.player.getCardsCnt();
 	}
 	
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			ゲッター
-	///	@fn				public getDealerCards(): Card[]
-	///	@return			ディーラーカード
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * ディーラーの手札を取得します。
+	 * @returns ディーラーの手札
+	 */
 	public getDealerCards(): Card[]
 	{
 		return this.dealer.getCards();
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			ゲッター
-	///	@fn				public getDealerCardsCnt(): number
-	///	@return			プレイヤーカード枚数
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * ディーラーの手札の枚数を取得します。
+	 * @returns ディーラーの手札の枚数
+	 */
 	public getDealerCardsCnt(): number
 	{
 		return this.dealer.getCardsCnt();
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			ゲッター
-	///	@fn				public getGameEndFlag(): number
-	///	@return			ゲーム終了フラグ
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * ゲーム終了フラグを取得します。
+	 * @returns ゲーム終了フラグ
+	 */
 	public getGameEndFlag(): boolean
 	{
 		return this.gameEndFlag;
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			セッター
-	///	@fn				public setTheme(theme: string): void
-	///	@param[in]		theme: string		テーマ
-	///	@return			ありません
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * 画面表示に使うテーマを設定します。
+	 * @param theme - テーマ
+	 */
 	public setTheme(theme: string): void
 	{
 		this.theme = theme;
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			ゲッター
-	///	@fn				public getTheme(): string
-	///	@return			テーマ
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * 画面表示に使うテーマを取得します。
+	 * @returns テーマ
+	 */
 	public getTheme(): string
 	{
 		return this.theme;

@@ -5,6 +5,7 @@ globs: ["src/**/*.ts", "test/**/*.js"]
 
 - `src/**/*.ts` are global scripts without imports or exports; load scripts in dependency order from `index.html`.
 - Keep `src/` tab indents and CRLF line endings. New files use LF.
+- Document `src/` with Japanese TSDoc; an undocumented member fails `npm run docs`.
 - TypeScript is pinned to 5.9 because version 7 removed the ES5 target.
 - Tests use `node:test` under `test/`; avoid shuffle-dependent assertions and set hands directly.
 - `dst/` is ignored build output; do not commit it. Run `npm run build` after cloning before opening `index.html`. `npm test` and `npm run coverage` build first.

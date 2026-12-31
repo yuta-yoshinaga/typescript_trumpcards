@@ -15,38 +15,45 @@
 ///
 ////////////////////////////////////////////////////////////////////////////////
 
+/** ジョーカーの種類を表す値です。 */
 var DEF_CARD_TYPE_JOKER = 0;
+/** スペードの種類を表す値です。 */
 var DEF_CARD_TYPE_SPADE = 1;
+/** クローバーの種類を表す値です。 */
 var DEF_CARD_TYPE_CLOVER = 2;
+/** ハートの種類を表す値です。 */
 var DEF_CARD_TYPE_HEART = 3;
+/** ダイヤの種類を表す値です。 */
 var DEF_CARD_TYPE_DIAMOND = 4;
+/** カード種類の最小値です。 */
 var DEF_CARD_TYPE_MIN = DEF_CARD_TYPE_JOKER;
+/** カード種類の最大値です。 */
 var DEF_CARD_TYPE_MAX = DEF_CARD_TYPE_DIAMOND;
 
+/** ジョーカーの値です。 */
 var DEF_CARD_VALUE_JOKER = 0;
+/** カード値の最小値です。 */
 var DEF_CARD_VALUE_MIN = 0;
+/** カード値の最大値です。 */
 var DEF_CARD_VALUE_MAX = 13;
 
-////////////////////////////////////////////////////////////////////////////////
-///	@class		Card
-///	@brief		カードクラス
-///
-////////////////////////////////////////////////////////////////////////////////
+/**
+ * トランプのカード1枚を表します。
+ */
 class Card
 {
-	private type: number;										//!< カード種類
-	private value: number;										//!< カード値
-	private drowFlag: boolean;									//!< カード払い出しフラグ
-	private ext: string;										//!< カード拡張情報など(カード別にメッセージを出す場合など)
+	/** カード種類 */
+	private type: number;
+	/** カード値 */
+	private value: number;
+	/** カード払い出しフラグ */
+	private drowFlag: boolean;
+	/** カード拡張情報など(カード別にメッセージを出す場合など) */
+	private ext: string;
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			コンストラクタ
-	///	@fn				public constructor()
-	///	@return			ありません
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * カードを初期値で作成します。
+	 */
 	public constructor()
 	{
 		this.type = DEF_CARD_TYPE_JOKER;
@@ -55,15 +62,10 @@ class Card
 		this.ext = "";
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			セッター
-	///	@fn				public setType(type: number): void
-	///	@param[in]		type: number		カード種類
-	///	@return			ありません
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * カードの種類を設定します。範囲外の値は無視します。
+	 * @param type - カード種類
+	 */
 	public setType(type: number): void
 	{
 		if(DEF_CARD_TYPE_MIN <= type && type <= DEF_CARD_TYPE_MAX){
@@ -71,28 +73,19 @@ class Card
 		}
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			ゲッター
-	///	@fn				public getType(): number
-	///	@return			カード種類
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * カードの種類を取得します。
+	 * @returns カード種類
+	 */
 	public getType(): number
 	{
 		return this.type;
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			セッター
-	///	@fn				public setValue(value: number): void
-	///	@param[in]		value: number		カード値
-	///	@return			ありません
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * カードの値を設定します。範囲外の値は無視します。
+	 * @param value - カード値
+	 */
 	public setValue(value: number): void
 	{
 		if(DEF_CARD_VALUE_MIN <= value && value <= DEF_CARD_VALUE_MAX){
@@ -100,68 +93,46 @@ class Card
 		}
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			ゲッター
-	///	@fn				public getValue(): number
-	///	@return			カード値
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * カードの値を取得します。
+	 * @returns カード値
+	 */
 	public getValue(): number
 	{
 		return this.value;
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			セッター
-	///	@fn				public setValue(drowFlag: boolean): void
-	///	@param[in]		drowFlag: boolean		カード払い出しフラグ
-	///	@return			ありません
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * カードを配布済みにするかどうかを設定します。
+	 * @param drowFlag - 配布済みなら true
+	 */
 	public setDrowFlag(drowFlag: boolean): void
 	{
 		this.drowFlag = drowFlag;
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			ゲッター
-	///	@fn				public getDrowFlag(): boolean
-	///	@return			カード払い出しフラグ
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * カードが山札から配られたかを取得します。
+	 * @returns 配布済みフラグ
+	 */
 	public getDrowFlag(): boolean
 	{
 		return this.drowFlag;
 	}
 	
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			セッター
-	///	@fn				public setExt(ext: string): void
-	///	@param[in]		ext: string		カード拡張情報など(カード別にメッセージを出す場合など)
-	///	@return			ありません
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * カードに付加する情報を設定します。
+	 * @param ext - カードに付加する情報
+	 */
 	public setExt(ext: string): void
 	{
 		this.ext = ext;
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			ゲッター
-	///	@fn				public getExt(): string
-	///	@return			カード拡張情報など(カード別にメッセージを出す場合など)
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * カードに付加された情報を取得します。
+	 * @returns カードに付加された情報
+	 */
 	public getExt(): string
 	{
 		return this.ext;

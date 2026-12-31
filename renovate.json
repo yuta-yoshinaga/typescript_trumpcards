@@ -18,12 +18,13 @@
     "npm": "^11.0.0"
   },
   "automerge": false,
+  "platformAutomerge": false,
   "vulnerabilityAlerts": {
     "enabled": false
   },
   "packageRules": [
     {
-      "description": "Group small updates to reduce pull requests",
+      "description": "Small updates arrive as one pull request, and merge into develop after every check passes",
       "matchUpdateTypes": [
         "minor",
         "patch",
@@ -32,7 +33,8 @@
         "digest"
       ],
       "groupName": "non-major updates",
-      "groupSlug": "non-major"
+      "groupSlug": "non-major",
+      "automerge": true
     },
     {
       "description": "TypeDoc does not support TypeScript 7 yet",
@@ -54,7 +56,8 @@
         "ncipollo/release-action"
       ],
       "groupName": "release actions",
-      "groupSlug": "release-actions"
+      "groupSlug": "release-actions",
+      "automerge": false
     },
     {
       "description": "These deploy actions do not run on pull requests, so a person must read the updates",
@@ -63,7 +66,8 @@
         "actions/deploy-pages"
       ],
       "groupName": "pages actions",
-      "groupSlug": "pages-actions"
+      "groupSlug": "pages-actions",
+      "automerge": false
     },
     {
       "matchPackageNames": [

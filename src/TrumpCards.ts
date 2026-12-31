@@ -16,28 +16,25 @@
 ////////////////////////////////////////////////////////////////////////////////
 /// <reference path="Card.ts" />
 
+/** ジョーカーを除く山札のカード枚数です。 */
 var DEF_CARD_CNT = (13 * 4);
 
-////////////////////////////////////////////////////////////////////////////////
-///	@class		TrumpCards
-///	@brief		トランプカードクラス
-///
-////////////////////////////////////////////////////////////////////////////////
+/**
+ * トランプの山札と配布状態を管理します。
+ */
 class TrumpCards
 {
-	private deck: Card[];										//!< 山札
-	private deckDrowCnt: number;								//!< 山札配った枚数
-	private deckCnt: number;									//!< 山札枚数
+	/** 山札 */
+	private deck: Card[];
+	/** 山札配った枚数 */
+	private deckDrowCnt: number;
+	/** 山札枚数 */
+	private deckCnt: number;
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			コンストラクタ
-	///	@fn				public constructor(jokerFlag: boolean)
-	///	@param[in]		jokerFlag: boolean		ジョーカー有効フラグ
-	///	@return			ありません
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * 指定されたジョーカー数で山札を作成します。
+	 * @param jokerCnt - 山札に加えるジョーカーの枚数
+	 */
 	public constructor(jokerCnt: number)
 	{
 		this.deckCnt = DEF_CARD_CNT + jokerCnt;
@@ -45,14 +42,9 @@ class TrumpCards
 		this.deckInit();
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			カード初期化
-	///	@fn				private cardsInit(): void
-	///	@return			ありません
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * 山札のカードを初期化します。
+	 */
 	private cardsInit(): void
 	{
 		this.deck = new Array();
@@ -83,28 +75,18 @@ class TrumpCards
 		}
 	}
 	
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			山札初期化
-	///	@fn				private deckInit(): void
-	///	@return			ありません
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * 山札の配布状態と配布枚数を初期化します。
+	 */
 	private deckInit(): void
 	{
 		this.deckDrowFlagInit();
 		this.deckDrowCnt = 0;
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			山札ドローフラグ初期化
-	///	@fn				private deckDrowFlagInit(): void
-	///	@return			ありません
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * すべてのカードを未配布状態にします。
+	 */
 	private deckDrowFlagInit(): void
 	{
 		for(var i = 0; i < this.deckCnt; i++){
@@ -112,15 +94,11 @@ class TrumpCards
 		}
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			山札シャッフルローカル
-	///	@fn				private shuffleLocal(array: any): any
-	///	@param[in]		array: any
-	///	@return			シャッフル済み配列
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * 配列の要素をランダムに並べ替えます。
+	 * @param array - 渡した配列そのもの
+	 * @returns 渡した配列そのもの
+	 */
 	private shuffleLocal(array: any): any
 	{
 		var n = array.length, t, i; 
@@ -133,14 +111,9 @@ class TrumpCards
 		return array;
 	}
 	
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			山札シャッフル
-	///	@fn				public shuffle(): void
-	///	@return			ありません
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * 山札をシャッフルし、配布状態を初期化します。
+	 */
 	public shuffle(): void
 	{
 		this.deck = this.shuffleLocal(this.deck);
@@ -148,14 +121,10 @@ class TrumpCards
 		this.deckDrowCnt = 0;
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			山札配る
-	///	@fn				public drowCard(): Card
-	///	@return			カードクラス
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * 山札からカードを1枚配ります。山札が尽きている場合はnullを返します。
+	 * @returns 配ったカード。山札が尽きているときは null。
+	 */
 	public drowCard(): Card
 	{
 		var res: Card = null;
@@ -166,14 +135,10 @@ class TrumpCards
 		return res;
 	}
 
-	////////////////////////////////////////////////////////////////////////////////
-	///	@brief			ゲッター
-	///	@fn				public getDeckDrowCnt(): number
-	///	@return			山札配った枚数
-	///	@author			Yuta Yoshinaga
-	///	@date			2018.05.04
-	///
-	////////////////////////////////////////////////////////////////////////////////
+	/**
+	 * 山札から配ったカードの枚数を返します。
+	 * @returns 山札から配ったカードの枚数
+	 */
 	public getDeckDrowCnt(): number
 	{
 		return this.deckDrowCnt;

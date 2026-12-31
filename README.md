@@ -14,6 +14,8 @@ cd typescript_trumpcards
 ### Deploy
 [DEMO](https://yuta-yoshinaga.github.io/typescript_trumpcards/)
 
+[API Document](https://yuta-yoshinaga.github.io/typescript_trumpcards/docs/)
+
 ## Future Releases
 その他のトランプゲームアルゴリズムを追加していきたい。
 

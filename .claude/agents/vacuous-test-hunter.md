@@ -7,7 +7,7 @@ model: sonnet
 
 # Vacuous Test Hunter
 
-Review `test/game.test.js` and `test/dst.test.js`, which use `node:test` and `node:assert/strict`; `test/load.js` supplies the application loader. You are **read-only**: never edit a test or commit.
+Review `test/game.test.js` and `test/site.test.js`, which use `node:test` and `node:assert/strict`; `test/load.js` supplies the application loader. You are **read-only**: never edit a test or commit.
 
 ## The one question
 
@@ -35,11 +35,11 @@ Use real function names from the project, such as the game and card methods exer
 
 ## Randomness
 
-`test/game.test.js` exercises game behavior; check whether any randomized setup has a deterministic expected outcome and whether temporary replacements are restored after errors.
+`test/game.test.js` exercises game behavior; check whether any randomized setup has a deterministic expected outcome and whether temporary replacements are restored after errors. `test/load.js`'s `load(random)` replaces `Math.random` only in that VM context.
 
 ## Verifying a suspicion
 
-Run a targeted mutation of a `.ts` source file with `.claude/skills/mutation-proof/scripts/mutate.sh`, using `npm run -s build:test && node --test test/game.test.js`. The runner restores the file byte for byte. Do not use `npm test`: `test/dst.test.js` always fails after a source change because it checks that generated `dst/` matches `src/`, so it can falsely make any mutation look detected.
+Run a targeted mutation of a `.ts` source file with `.claude/skills/mutation-proof/scripts/mutate.sh`, using `npm test`. The runner restores the file byte for byte, and `npm test` builds `dst/` first.
 
 ## Report format
 

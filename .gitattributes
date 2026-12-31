@@ -1,4 +1,4 @@
-# Leave agent tools, copied libraries, and compiled files out of the language statistics of GitHub.
+# Leave agent tools and copied libraries out of the language statistics of GitHub.
 .agents/** linguist-vendored
 .claude/** linguist-vendored
 css/bootstrap* linguist-vendored
@@ -7,4 +7,3 @@ css/theme/** linguist-vendored
 js/bootstrap* linguist-vendored
 js/jquery* linguist-vendored
 src/types/** linguist-vendored
-dst/** linguist-generated

@@ -8,7 +8,7 @@ const vm = require('node:vm');
 const { pathToFileURL } = require('node:url');
 
 const root = path.join(__dirname, '..');
-const buildDir = path.join(root, 'build');
+const buildDir = path.join(root, 'dst');
 const files = ['Card.js', 'TrumpCards.js', 'Player.js', 'BlackJack.js', 'OldMaid.js'];
 
 /** Returns the globals of a new context. `random` replaces Math.random in that context only. */

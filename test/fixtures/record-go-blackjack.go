@@ -15,22 +15,40 @@ import (
 	"os"
 	"sort"
 	"strconv"
+	"sync"
 
+	"github.com/yuta-yoshinaga/go_trumpcards/internal/adapter/controller"
 	"github.com/yuta-yoshinaga/go_trumpcards/internal/adapter/presenter"
 	"github.com/yuta-yoshinaga/go_trumpcards/internal/domain"
 	"github.com/yuta-yoshinaga/go_trumpcards/internal/usecase"
 )
 
+// countingAndCPU also records counting and computer players.
+const countingAndCPU = false
+
 type step struct {
 	Command string          `json:"command"`
 	Amount  *int            `json:"amount,omitempty"`
+	Options map[string]any  `json:"options,omitempty"`
 	Out     json.RawMessage `json:"out"`
+	newDeck bool
 }
 type game struct {
-	Deck  []string `json:"deck"`
-	Chips int      `json:"chips"`
-	Steps []step   `json:"steps"`
-	keys  map[string]bool
+	Decks     []string       `json:"decks"` // the first deck, then each new one
+	DeckCount int            `json:"deckCount"`
+	Chips     int            `json:"chips"`
+	Steps     []step         `json:"steps"`
+	keys      map[string]int // the behaviours seen, and after how many steps
+}
+type card struct {
+	D int  `json:"d"`
+	V int  `json:"v"`
+	W bool `json:"w"`
+}
+type shoe struct {
+	Dk []card `json:"dk"`
+	Dc int    `json:"dc"`
+	Dn int    `json:"dn"`
 }
 
 func must(err error) {
@@ -39,20 +57,23 @@ func must(err error) {
 	}
 }
 
-func play(r *rand.Rand) game {
-	n := 52
-	if r.Intn(8) == 0 {
-		n = 3 + r.Intn(9)
+// name writes a deck as two letters a card, such as "s1" or "hK".
+func name(cards []card) string {
+	out := []byte{}
+	for _, c := range cards {
+		out = append(out, " schd"[c.D], " A23456789TJQK"[c.V])
 	}
-	type card struct {
-		D int  `json:"d"`
-		V int  `json:"v"`
-		W bool `json:"w"`
-	}
+	return string(out)
+}
+
+// stack makes a deck whose first cards often lead to a rare situation.
+func stack(r *rand.Rand, decks int) []card {
 	all := []card{}
-	for d := 1; d <= 4; d++ {
-		for v := 1; v <= 13; v++ {
-			all = append(all, card{D: d, V: v})
+	for i := 0; i < decks; i++ {
+		for d := 1; d <= 4; d++ {
+			for v := 1; v <= 13; v++ {
+				all = append(all, card{D: d, V: v})
+			}
 		}
 	}
 	r.Shuffle(len(all), func(i, j int) { all[i], all[j] = all[j], all[i] })
@@ -66,7 +87,8 @@ func play(r *rand.Rand) game {
 	}
 	ace := func(c card) bool { return c.V == 1 }
 	ten := func(c card) bool { return c.V >= 10 }
-	switch r.Intn(9) { // deal order: player, dealer, player, dealer
+	suit := all[0].D
+	switch r.Intn(14) { // deal order with one hand: player, dealer, player, dealer
 	case 0: // pair, then more of it
 		v := all[0].V
 		same := func(c card) bool { return c.V == v }
@@ -89,13 +111,32 @@ func play(r *rand.Rand) game {
 	case 5: // aces to split
 		bring(0, ace)
 		bring(2, ace)
+	case 6: // three of a kind, suited when there are enough decks
+		c := all[0]
+		same := func(o card) bool { return o.V == c.V && (decks < 4 || o.D == c.D) }
+		bring(1, same)
+		bring(2, same)
+	case 7, 8: // straight, often in one suit
+		v := 1 + r.Intn(12)
+		one := r.Intn(2) == 0
+		for i, pos := range r.Perm(3) {
+			want := (v+i-1)%13 + 1
+			bring(pos, func(c card) bool { return c.V == want && (!one || c.D == suit) })
+		}
+	case 9: // dealer shows a six with an ace behind
+		bring(1, func(c card) bool { return c.V == 6 })
+		bring(3, ace)
 	}
-	all = all[:n]
-	names := map[int]string{1: "s", 2: "c", 3: "h", 4: "d"}
-	g := game{Chips: 1000, keys: map[string]bool{}}
-	for _, c := range all {
-		g.Deck = append(g.Deck, names[c.D]+strconv.Itoa(c.V))
+	return all
+}
+
+func play(r *rand.Rand) game {
+	decks := []int{1, 1, 2, 4, 6, 8}[r.Intn(6)]
+	first := stack(r, decks)
+	if r.Intn(8) == 0 {
+		first = first[:3+r.Intn(15)]
 	}
+	g := game{Chips: 1000, DeckCount: decks, Decks: []string{name(first)}, keys: map[string]int{}}
 	if r.Intn(4) == 0 {
 		g.Chips = []int{0, 5, 10, 20, 30, 55, 100}[r.Intn(7)]
 	}
@@ -103,25 +144,55 @@ func play(r *rand.Rand) game {
 	bj.GetPlayer().SetChips(g.Chips)
 	raw, err := json.Marshal(bj)
 	must(err)
-	m := map[string]any{}
-	must(json.Unmarshal(raw, &m))
-	m["tc"] = map[string]any{"dk": all, "dc": 0, "dn": n}
-	raw, err = json.Marshal(m)
-	must(err)
-	it, err := usecase.RestoreBlackJackInteractor(raw, new(presenter.BlackJackWebPresenter))
-	must(err)
+	var it *usecase.BlackJackInteractor
+	load := func(raw []byte, cards []card) {
+		m := map[string]any{}
+		must(json.Unmarshal(raw, &m))
+		m["tc"] = shoe{Dk: cards, Dn: len(cards)}
+		m["dc"] = decks
+		raw, err := json.Marshal(m)
+		must(err)
+		it, err = usecase.RestoreBlackJackInteractor(raw, new(presenter.BlackJackWebPresenter))
+		must(err)
+	}
+	load(raw, first)
+	inspect := func() ([]byte, string) {
+		raw, err := it.Snapshot()
+		must(err)
+		var j struct{ Tc shoe }
+		must(json.Unmarshal(raw, &j))
+		return raw, name(j.Tc.Dk)
+	}
+	deck := g.Decks[0]
 	phase := 1
-	do := func(cmd string, amount *int) {
+	running := 0
+	flag := func(k string, a ...any) {
+		k = fmt.Sprintf(k, a...)
+		if _, ok := g.keys[k]; !ok {
+			g.keys[k] = len(g.Steps)
+		}
+	}
+	// do runs a command. It reports false, and records nothing, where the answer of Go is a known bug.
+	do := func(cmd string, amount *int, options map[string]any) bool {
 		a := 0
 		if amount != nil {
 			a = *amount
 		}
+		opt := func(k string) int { v, _ := options[k].(int); return v }
 		var out string
 		switch cmd {
 		case "reset":
-			out = it.Reset()
+			if len(options) == 0 {
+				out = it.Reset()
+				break
+			}
+			var in controller.BlackJackWebInput
+			b, err := json.Marshal(options)
+			must(err)
+			must(json.Unmarshal(b, &in))
+			out = it.ResetWithConfig(in.ToConfig())
 		case "bet":
-			out = it.Bet(a, 0, 0, 0)
+			out = it.Bet(a, opt("perfectPairsBet"), opt("twentyOnePlus3Bet"), opt("handCount"))
 		case "hit":
 			out = it.Hit()
 		case "stand":
@@ -142,84 +213,248 @@ func play(r *rand.Rand) game {
 			out = it.DeclineEarlySurrender()
 		case "setsurrenderrule":
 			out = it.SetSurrenderRule(a)
+		case "togglehint":
+			out = it.ToggleHint()
+		case "setdeckcount":
+			out = it.SetDeckCount(a)
+		case "togglesoft17":
+			out = it.ToggleSoft17()
+		case "toggledas":
+			out = it.ToggleDAS()
+		case "setpenetration":
+			out = it.SetDeckPenetration(a)
+		case "togglecounting":
+			out = it.ToggleCounting()
+		case "setcountingsystem":
+			out = it.SetCountingSystem(a)
+		case "setcpucount":
+			out = it.SetCpuPlayerCount(a)
 		case "log":
 			out = it.ActionLog()
+		default:
+			panic(cmd)
 		}
-		g.Steps = append(g.Steps, step{cmd, amount, json.RawMessage(out)})
 		if cmd == "log" {
-			g.keys[fmt.Sprint("log", phase == 5)] = true
-			return
+			g.Steps = append(g.Steps, step{Command: cmd, Out: json.RawMessage(out)})
+			flag("log %v", phase == 5)
+			return true
+		}
+		type hand struct {
+			Doubled, Busted, IsBlackJack, Surrendered, CanSplit, Stood bool
+			Result                                                     *int
+			Cards                                                      []struct{ Value int }
 		}
 		var o struct {
-			Phase, DoubleDownBlock int
-			Message, MessageCode   string
-			SurrenderRule          int
-			Hands                  []struct {
-				Doubled, Busted, IsBlackJack, Surrendered, CanSplit bool
-				Result                                              *int
+			Phase, DoubleDownBlock, CurrentHandIdx  int
+			Message, MessageCode                    string
+			SurrenderRule, SuggestedAction          int
+			RunningCount, CountingSystem, DeckCount int
+			CountingEnabled, DealerHitsSoft17       bool
+			TrueCount                               float64
+			Hands                                   []hand
+			CpuPlayers                              []struct {
+				Chips, InsuranceBet int
+				Hands               []hand
 			}
+			SideBetResults []struct{ BetType, ResultType int }
 		}
 		must(json.Unmarshal([]byte(out), &o))
-		g.keys[fmt.Sprintf("%s %d>%d %s", cmd, phase, o.Phase, o.Message)] = true
-		g.keys[fmt.Sprintf("block %d hands %d", o.DoubleDownBlock, len(o.Hands))] = true
+		order := deck
+		made := false
+		var raw []byte
+		if cmd == "reset" {
+			raw, order = inspect()
+		}
+		if order != deck { // a new deck: stack it as well
+			made = true
+			cards := stack(r, o.DeckCount)
+			decks = o.DeckCount
+			load(raw, cards)
+			deck = name(cards)
+			g.Decks = append(g.Decks, deck)
+		} else if !o.CountingEnabled && o.RunningCount != running && o.RunningCount != 0 {
+			cut("running count changes while counting is off")
+			return false
+		}
+		running = o.RunningCount
+		if h := o.Hands[o.CurrentHandIdx]; o.Phase == 4 && (h.Stood || h.Busted || h.Surrendered) {
+			cut("stuck on a finished hand")
+			return false
+		}
+		g.Steps = append(g.Steps, step{cmd, amount, options, json.RawMessage(out), made})
+		if made {
+			flag("new deck of %d", o.DeckCount)
+		}
+		flag("%s %d>%d %s", cmd, phase, o.Phase, o.Message)
+		flag("block %d hands %d", o.DoubleDownBlock, len(o.Hands))
+		flag("hint %d in %d", o.SuggestedAction, o.Phase)
+		if o.Phase == 6 {
+			flag("early surrender of hand %d", o.CurrentHandIdx)
+		}
+		if o.CountingEnabled {
+			flag("counting %d in %d", o.CountingSystem, o.Phase)
+		}
+		for _, s := range o.SideBetResults {
+			flag("side bet %d: %d", s.BetType, s.ResultType)
+		}
 		for _, h := range o.Hands {
 			if h.Result != nil {
-				g.keys[fmt.Sprintf("end r%d dbl%v bust%v bj%v sur%v split%v", *h.Result, h.Doubled, h.Busted, h.IsBlackJack, h.Surrendered, len(o.Hands) > 1)] = true
+				flag("end r%d dbl%v bust%v bj%v sur%v split%v h17%v", *h.Result, h.Doubled, h.Busted, h.IsBlackJack, h.Surrendered, len(o.Hands) > 1, o.DealerHitsSoft17)
+			}
+		}
+		for _, c := range o.CpuPlayers {
+			flag("cpu hands %d insurance %v phase %d", len(c.Hands), c.InsuranceBet > 0, o.Phase)
+			for _, h := range c.Hands {
+				flag("cpu dbl%v bust%v bj%v sur%v stood%v empty%v", h.Doubled, h.Busted, h.IsBlackJack, h.Surrendered, h.Stood, len(h.Cards) == 0)
 			}
 		}
 		phase = o.Phase
+		return true
 	}
-	remaining := func() int {
-		s, err := it.Snapshot()
-		must(err)
-		var j struct{ Tc struct{ Dc, Dn int } }
-		must(json.Unmarshal(s, &j))
-		return (j.Tc.Dn - j.Tc.Dc) * 100 / j.Tc.Dn
+	one := func(v ...int) int { return v[r.Intn(len(v))] }
+	num := func(v ...int) *int { x := one(v...); return &x }
+	settings := []string{"setsurrenderrule", "setdeckcount", "togglesoft17", "toggledas", "setpenetration", "togglehint"}
+	config := func() map[string]any {
+		m := map[string]any{}
+		if r.Intn(2) == 0 {
+			m["dealerHitsSoft17"] = r.Intn(2) == 0
+		}
+		if r.Intn(2) == 0 {
+			m["doubleAfterSplit"] = r.Intn(2) == 0
+		}
+		if r.Intn(2) == 0 {
+			m["deckPenetration"] = one(50, 75, 50, 0, 60)
+		}
+		if r.Intn(2) == 0 {
+			m["surrenderRule"] = one(0, 1, 2, 3)
+		}
+		if countingAndCPU {
+			if r.Intn(3) > 0 {
+				m["countingEnabled"] = r.Intn(4) > 0
+			}
+			if r.Intn(2) == 0 {
+				m["countingSystem"] = one(0, 1, 2, 3, 3, 2, 1, 4)
+			}
+			if r.Intn(3) > 0 {
+				m["cpuPlayerCount"] = one(0, 1, 2, 3, 1, 2, 3, 4)
+			}
+		}
+		return m
 	}
-	num := func(v ...int) *int { x := v[r.Intn(len(v))]; return &x }
-	if r.Intn(2) == 0 {
-		do("reset", nil)
+	if countingAndCPU {
+		settings = append(settings, "togglecounting", "setcountingsystem", "setcpucount")
 	}
-	other := []string{"hit", "stand", "doubledown", "split", "insurance", "declineinsurance", "surrender", "earlysurrender", "declineearlysurrender", "bet", "setsurrenderrule", "log"}
-	for i := 0; i < 40; i++ {
+	if r.Intn(4) > 0 {
+		if !do("reset", nil, config()) {
+			return g
+		}
+	}
+	if r.Intn(3) > 0 {
+		do("togglehint", nil, nil)
+	}
+	other := append([]string{"hit", "stand", "doubledown", "split", "insurance", "declineinsurance", "surrender", "earlysurrender", "declineearlysurrender", "bet", "log"}, settings...)
+	for i := 0; i < 25; i++ {
 		cmd := ""
-		if r.Intn(9) == 0 {
+		var options map[string]any
+		if r.Intn(10) == 0 {
 			cmd = other[r.Intn(len(other))]
 		} else {
 			switch phase {
 			case 1:
-				cmd = []string{"bet", "bet", "bet", "setsurrenderrule"}[r.Intn(4)]
+				cmd = append([]string{"bet", "bet", "bet", "bet", "bet", "bet", "bet", "bet", "bet"}, settings...)[r.Intn(9+len(settings))]
 			case 3:
 				cmd = []string{"insurance", "declineinsurance"}[r.Intn(2)]
 			case 4:
 				cmd = []string{"hit", "hit", "stand", "doubledown", "split", "split", "surrender"}[r.Intn(7)]
 			case 5:
-				do("log", nil)
-				if remaining() < 26 || r.Intn(3) == 0 { // a fresh deck would be random
-					return g
-				}
+				do("log", nil, nil)
 				cmd = "reset"
+				if r.Intn(4) == 0 {
+					options = config()
+				}
 			case 6:
 				cmd = []string{"earlysurrender", "declineearlysurrender"}[r.Intn(2)]
 			}
 		}
+		var amount *int
 		switch cmd {
 		case "bet":
-			if r.Intn(8) == 0 {
-				do(cmd, num(0, 5, 15, 10010, 10000, -10))
-			} else {
-				do(cmd, num(10, 20, 30, 50, 100, 250, 500))
+			amount = num(10, 20, 30, 50, 100, 250, 500)
+			if r.Intn(12) == 0 {
+				amount = num(0, 5, 15, 10010, 10000, -10)
+			}
+			options = map[string]any{}
+			if r.Intn(2) == 0 {
+				options["handCount"] = one(1, 2, 3, 2, 3, 2, 3, 0, 4, -1)
+			}
+			for _, k := range []string{"perfectPairsBet", "twentyOnePlus3Bet"} {
+				if r.Intn(2) == 0 {
+					options[k] = one(10, 20, 50, 10, 20, 50, 10, 20, 0, 5, 15, -10, 10010)
+				}
 			}
 		case "setsurrenderrule":
-			do(cmd, num(0, 1, 1, 2, 3))
-		default:
-			do(cmd, nil)
+			amount = num(0, 1, 1, 2, 3)
+		case "setdeckcount":
+			amount = num(1, 2, 4, 6, 8, 3, 0)
+		case "setpenetration":
+			amount = num(50, 75, 50, 0, 60)
+		case "setcountingsystem":
+			amount = num(0, 1, 2, 3, 4)
+		case "setcpucount":
+			amount = num(0, 1, 2, 3, 4)
+		}
+		if !do(cmd, amount, options) {
+			return g
 		}
 	}
 	return g
 }
 
-// write stores the fields that every answer shares once, as "base".
+// bugs counts the games cut short before an answer that is a bug in Go.
+var bugs = map[string]int{}
+var bugsLock sync.Mutex
+
+func cut(why string) {
+	bugsLock.Lock()
+	defer bugsLock.Unlock()
+	bugs[why]++
+}
+
+// strategy lists the action for each hand against 2, 3, ... 10 and ace.
+func strategy(hitsSoft17 bool) map[string]string {
+	rows := map[string]string{}
+	add := func(name string, values ...int) {
+		hand := domain.NewBlackJackHand()
+		for _, v := range values {
+			hand.AddCard(domain.NewCard(1, v, false))
+		}
+		row := ""
+		for up := 2; up <= 11; up++ {
+			row += strconv.Itoa(int(domain.GetBasicStrategyAction(hand, domain.NewCard(2, (up-1)%10+1, false), hitsSoft17)))
+		}
+		rows[name] = row
+	}
+	for v := 1; v <= 13; v++ {
+		add(fmt.Sprint(v, " ", v), v, v)
+	}
+	add("10 13", 10, 13)
+	for v := 2; v <= 10; v++ {
+		add(fmt.Sprint("1 ", v), 1, v)
+	}
+	add("1 2 9", 1, 2, 9) // hard 12 with an ace
+	add("1 1 4", 1, 1, 4) // soft 16 of three cards
+	for total := 5; total <= 11; total++ {
+		add(fmt.Sprint("2 ", total-2), 2, total-2)
+	}
+	for total := 12; total <= 19; total++ {
+		add(fmt.Sprint("10 ", total-10), 10, total-10)
+	}
+	add("5 7 8", 5, 7, 8)
+	return rows
+}
+
+// write stores the first answer of a fresh game as "base", and then for each answer only the
+// fields that differ from the answer before it. null marks a field that is gone.
 func write(name string, games []game) {
 	fields := func(raw []byte) map[string]json.RawMessage {
 		m := map[string]json.RawMessage{}
@@ -227,24 +462,32 @@ func write(name string, games []game) {
 		return m
 	}
 	it := usecase.NewBlackJackInteractor(domain.NewDefaultBlackJack(), new(presenter.BlackJackWebPresenter))
-	base := fields([]byte(it.Reset()))
+	base := []byte(it.Reset())
 	f, err := os.Create(name)
 	must(err)
 	w := bufio.NewWriter(f)
-	b, err := json.Marshal(base)
+	tables, err := json.Marshal(map[string]any{"S17": strategy(false), "H17": strategy(true)})
 	must(err)
-	fmt.Fprintf(w, "{\n\"base\": %s,\n\"games\": [\n", b)
+	fmt.Fprintf(w, "{\n\"base\": %s,\n\"strategy\": %s,\n\"games\": [\n", base, tables)
 	for i, g := range games {
 		steps := make([]step, len(g.Steps))
+		last := fields(base)
 		for j, s := range g.Steps {
 			if s.Command != "log" {
-				m := fields(s.Out)
-				for k, v := range base {
-					if string(m[k]) == string(v) {
-						delete(m, k)
+				now := fields(s.Out)
+				diff := map[string]json.RawMessage{}
+				for k, v := range now {
+					if string(last[k]) != string(v) {
+						diff[k] = v
 					}
 				}
-				s.Out, err = json.Marshal(m)
+				for k := range last {
+					if _, ok := now[k]; !ok {
+						diff[k] = json.RawMessage("null")
+					}
+				}
+				last = now
+				s.Out, err = json.Marshal(diff)
 				must(err)
 			}
 			steps[j] = s
@@ -263,11 +506,19 @@ func write(name string, games []game) {
 }
 
 func main() {
-	r := rand.New(rand.NewSource(20270101))
-	var all, picked []game
-	for i := 0; i < 6000; i++ {
-		all = append(all, play(r))
+	all := make([]game, 6000)
+	var wg sync.WaitGroup
+	const workers = 4
+	for w := 0; w < workers; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := w; i < len(all); i += workers {
+				all[i] = play(rand.New(rand.NewSource(int64(20270101 + i))))
+			}
+		}()
 	}
+	wg.Wait()
 	seen := map[string]bool{}
 	count := map[string]int{}
 	for _, g := range all {
@@ -275,26 +526,39 @@ func main() {
 			count[k]++
 		}
 	}
-	for { // the game that adds the most unseen behaviour per step
-		best, score := -1, 0.0
+	var picked []game
+	for { // the game that adds the most unseen behaviour per step, up to the last of it
+		best, score, steps := -1, 0.0, 0
 		for i, g := range all {
-			n := 0
-			for k := range g.keys {
+			n, last := 0, 0
+			for k, at := range g.keys {
 				if !seen[k] && count[k] >= 3 {
 					n++
+					last = max(last, at)
 				}
 			}
-			if s := float64(n) / float64(len(g.Steps)+4); s > score {
-				best, score = i, s
+			if s := float64(n) / float64(last+10); s > score {
+				best, score, steps = i, s, last
 			}
 		}
 		if best < 0 {
 			break
 		}
-		for k := range all[best].keys {
-			seen[k] = true
+		g := all[best]
+		g.Steps = g.Steps[:steps]
+		resets := 1
+		for _, s := range g.Steps {
+			if s.newDeck {
+				resets++
+			}
 		}
-		picked = append(picked, all[best])
+		g.Decks = g.Decks[:resets]
+		for k, at := range g.keys {
+			if at <= steps {
+				seen[k] = true
+			}
+		}
+		picked = append(picked, g)
 	}
 	write(os.Args[1], picked)
 	write(os.Args[2], all)
@@ -306,5 +570,6 @@ func main() {
 	for _, k := range keys {
 		fmt.Println(k)
 	}
+	fmt.Println("cut short:", bugs)
 	fmt.Println("picked", len(picked), "of", len(all))
 }

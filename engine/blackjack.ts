@@ -1,5 +1,7 @@
 import { type Card, newDeck } from './card.js';
-import { BUST_OVER, Hand, isBlackJack, type Result, scoreOf } from './hand.js';
+import { BUST_OVER, Hand, isBlackJack, isSoft, type Result, scoreOf } from './hand.js';
+import { perfectPairs, twentyOnePlus3 } from './side-bets.js';
+import { Advice, basicStrategy } from './strategy.js';
 
 /** 進行の段階です。値は go_trumpcards と同じです。 */
 export const Phase = { bet: 1, insurance: 3, action: 4, end: 5, earlySurrender: 6 } as const;
@@ -9,8 +11,34 @@ export type Phase = (typeof Phase)[keyof typeof Phase];
 /** サレンダーのルールです。値は go_trumpcards と同じです。 */
 export const SurrenderRule = { late: 0, early: 1, none: 2 } as const;
 
-/** ダブルダウンできない理由です。値は go_trumpcards と同じです。3 はスプリット後の禁止で、まだ使いません。 */
-export const DoubleDownBlock = { none: 0, wrongPhase: 1, notTwoCards: 2, insufficientChips: 5 } as const;
+/** ダブルダウンできない理由です。値は go_trumpcards と同じです。 */
+export const DoubleDownBlock = { none: 0, wrongPhase: 1, notTwoCards: 2, afterSplit: 3, insufficientChips: 5 } as const;
+
+/** 卓のルールです。項目名は go_trumpcards の応答と同じです。 */
+export type TableRules = {
+	/** ディーラーが、A を 11 と数えた 17 でも引くか */
+	dealerHitsSoft17: boolean;
+	/** スプリットした手札でダブルダウンできるか */
+	doubleAfterSplit: boolean;
+	/** 山札をこの割合(%)まで使ったら、次のリセットで作り直します。 */
+	deckPenetration: number;
+	/** サレンダーのルール */
+	surrenderRule: number;
+};
+
+/** 最初の卓のルール */
+export const DEFAULT_RULES: Readonly<TableRules> = {
+	dealerHitsSoft17: false,
+	doubleAfterSplit: true,
+	deckPenetration: 75,
+	surrenderRule: SurrenderRule.late,
+};
+
+/** 賭けるときに選べるものです。 */
+export type BetOptions = { perfectPairsBet?: number; twentyOnePlus3Bet?: number; handCount?: number };
+
+/** サイドベットの結果です。betType の 1 は Perfect Pairs、2 は 21+3 です。payout は賭け金の払い戻しを含みません。 */
+export type SideBetResult = { betType: number; resultType: number; resultName: string; betAmount: number; payout: number };
 
 /** 最初のチップ */
 export const DEFAULT_CHIPS = 1000;
@@ -18,10 +46,16 @@ export const DEFAULT_CHIPS = 1000;
 const MIN_BET = 10;
 /** 最高の賭け金 */
 const MAX_BET = 10000;
-/** スプリットで増やせる手札の上限 */
+/** 一度に賭けられる手札の数の上限 */
+const MAX_FIRST_HANDS = 3;
+/** 1 つの手札から始めたとき、スプリットで増やせる上限 */
 const MAX_HANDS = 4;
-/** 山札をこの割合(%)まで使ったら、次のリセットで作り直します。 */
-export const DECK_PENETRATION = 75;
+/** 複数の手札から始めたとき、スプリットで増やせる上限 */
+const MAX_MULTI_HANDS = 8;
+/** 選べるデッキ数 */
+const DECK_COUNTS = [1, 2, 4, 6, 8];
+/** 選べる deckPenetration */
+const PENETRATIONS = [50, 75];
 
 /** ルール上できない操作です。操作前の状態は変わりません。message は go_trumpcards と同じ文です。 */
 export class RuleError extends Error {}
@@ -35,6 +69,11 @@ export type LogEntry = {
 	detailParams?: Record<string, string>;
 	cards?: Card[];
 };
+
+/** 賭け金の決まりに合う額かを返します。 */
+function isValidBet(amount: number): boolean {
+	return amount >= MIN_BET && amount <= MAX_BET && amount % MIN_BET === 0;
+}
 
 /** ブラックジャックのルールと状態です。ルールは go_trumpcards に合わせます。 */
 export class BlackJack {
@@ -52,22 +91,37 @@ export class BlackJack {
 	insuranceBet = 0;
 	/** このラウンドでインシュランスを選べたか */
 	insuranceAvailable = false;
-	/** サレンダーのルール */
-	surrenderRule: number = SurrenderRule.late;
+	/** 卓のルール */
+	rules: Readonly<TableRules> = DEFAULT_RULES;
+	/** デッキ数。変えると、次のリセットで山札を作り直します。 */
+	deckCount: number;
+	/** 基本戦略の助言を出すか */
+	hintEnabled = false;
+	/** このラウンドを始めた手札の数 */
+	multiHandCount = 1;
+	/** Perfect Pairs の賭け金 */
+	perfectPairsBet = 0;
+	/** 21+3 の賭け金 */
+	twentyOnePlus3Bet = 0;
+	/** サイドベットの結果 */
+	sideBetResults: SideBetResult[] = [];
 	/** このラウンドの棋譜 */
 	actionLog: LogEntry[] = [];
 	/** 新しい山札を作る関数 */
-	private readonly newDeck: () => Card[];
+	private readonly newDeck: (deckCount: number) => Card[];
 	/** 山札 */
 	private deck: Card[];
 	/** 山札から引いた枚数 */
 	private drawn = 0;
+	/** デッキ数を変えたので、山札を作り直す必要があるか */
+	private deckOutdated = false;
 
-	/** ゲームを作ります。newDeck を渡すと、その並びの山札を使います。 */
-	constructor(chips: number = DEFAULT_CHIPS, makeDeck: () => Card[] = newDeck) {
+	/** ゲームを作ります。makeDeck を渡すと、その並びの山札を使います。 */
+	constructor(chips: number = DEFAULT_CHIPS, deckCount = 1, makeDeck: (deckCount: number) => Card[] = newDeck) {
 		this.chips = chips;
+		this.deckCount = deckCount;
 		this.newDeck = makeDeck;
-		this.deck = makeDeck();
+		this.deck = makeDeck(deckCount);
 	}
 
 	/** 次のラウンドの賭けに戻します。チップが最低の賭け金より少なければ補充します。 */
@@ -76,40 +130,59 @@ export class BlackJack {
 		this.clearTable();
 		this.insuranceBet = 0;
 		this.insuranceAvailable = false;
+		this.multiHandCount = 1;
+		this.perfectPairsBet = 0;
+		this.twentyOnePlus3Bet = 0;
+		this.sideBetResults = [];
 		this.actionLog = [];
 		if (this.chips < MIN_BET) this.chips = DEFAULT_CHIPS;
 		const remaining = this.deck.length - this.drawn;
-		if (remaining * 100 < this.deck.length * (100 - DECK_PENETRATION)) {
-			this.deck = this.newDeck();
+		if (this.deckOutdated || remaining * 100 < this.deck.length * (100 - this.rules.deckPenetration)) {
+			this.deck = this.newDeck(this.deckCount);
 			this.drawn = 0;
+			this.deckOutdated = false;
 		}
 	}
 
-	/** サレンダーのルールを変えます。 */
-	setSurrenderRule(rule: number): void {
+	/** 卓のルールを変えます。渡さない項目は変わりません。deckPenetration の 0 は最初の値を表します。 */
+	setRules(changes: Partial<TableRules>): void {
 		if (this.phase !== Phase.bet) throw new RuleError('Config can only be changed during the bet phase.');
-		if (!Object.values<number>(SurrenderRule).includes(rule)) throw new RuleError(`surrender rule must be 0-2, got ${rule}`);
-		this.surrenderRule = rule;
+		const rules = { ...this.rules, ...changes };
+		rules.deckPenetration ||= DEFAULT_RULES.deckPenetration;
+		if (!Object.values<number>(SurrenderRule).includes(rules.surrenderRule)) {
+			throw new RuleError(`surrender rule must be 0-2, got ${rules.surrenderRule}`);
+		}
+		if (!PENETRATIONS.includes(rules.deckPenetration)) {
+			throw new RuleError(`deck penetration must be 50 or 75, got ${rules.deckPenetration}`);
+		}
+		this.rules = rules;
 	}
 
-	/** 賭けて、2 枚ずつ配ります。 */
-	bet(amount: number): void {
+	/** デッキ数を変えます。 */
+	setDeckCount(count: number): void {
+		if (this.phase !== Phase.bet) throw new RuleError('Deck count can only be changed during the bet phase.');
+		if (!DECK_COUNTS.includes(count)) throw new RuleError('Invalid deck count. Use 1, 2, 4, 6, or 8.');
+		if (count !== this.deckCount) this.deckOutdated = true;
+		this.deckCount = count;
+	}
+
+	/** 賭けて、2 枚ずつ配ります。amount は手札 1 つの賭け金です。 */
+	bet(amount: number, { perfectPairsBet = 0, twentyOnePlus3Bet = 0, handCount = 1 }: BetOptions = {}): void {
+		const count = handCount || 1;
 		if (this.phase !== Phase.bet) throw new RuleError('Bet is only allowed during the bet phase.');
-		if (amount < MIN_BET || amount % MIN_BET !== 0 || amount > MAX_BET) throw new RuleError('Invalid bet amount.');
-		if (this.chips < amount) throw new RuleError('Insufficient chips.');
-		const hand = new Hand([], amount);
-		this.hands = [hand];
-		try {
-			for (let i = 0; i < 2; i++) {
-				hand.cards.push(this.draw());
-				this.dealer.push(this.draw());
-			}
-		} catch (error) {
-			this.clearTable();
-			throw error;
-		}
-		this.chips -= amount;
+		if (!isValidBet(amount)) throw new RuleError('Invalid bet amount.');
+		if (count < 1 || count > MAX_FIRST_HANDS) throw new RuleError('Invalid hand count. Must be 1-3.');
+		if (perfectPairsBet && !isValidBet(perfectPairsBet)) throw new RuleError('Invalid Perfect Pairs bet amount.');
+		if (twentyOnePlus3Bet && !isValidBet(twentyOnePlus3Bet)) throw new RuleError('Invalid poker-hand side bet amount.');
+		const cost = amount * count + perfectPairsBet + twentyOnePlus3Bet;
+		if (this.chips < cost) throw new RuleError('Insufficient chips.');
+		this.deal(amount, count);
+		this.chips -= cost;
+		this.multiHandCount = count;
+		this.perfectPairsBet = perfectPairsBet;
+		this.twentyOnePlus3Bet = twentyOnePlus3Bet;
 		this.log(0, 'bet', 'bet', { detailParams: { amount: String(amount) } });
+		this.settleSideBets();
 		if (this.dealer[0].value === 1) {
 			this.insuranceAvailable = true;
 			this.phase = Phase.insurance;
@@ -140,13 +213,13 @@ export class BlackJack {
 	earlySurrender(): void {
 		if (this.phase !== Phase.earlySurrender) throw new RuleError('Early surrender is not available now.');
 		this.giveUp('earlySurrender');
-		this.startAction();
+		this.advanceEarlySurrender();
 	}
 
 	/** 降りずに続けます。 */
 	declineEarlySurrender(): void {
 		if (this.phase !== Phase.earlySurrender) throw new RuleError('Decline early surrender is not available now.');
-		this.startAction();
+		this.advanceEarlySurrender();
 	}
 
 	/** カードを 1 枚引きます。 */
@@ -173,6 +246,8 @@ export class BlackJack {
 				throw new RuleError('Double down is not allowed now.');
 			case DoubleDownBlock.notTwoCards:
 				throw new RuleError('Double down is only allowed with 2 cards.');
+			case DoubleDownBlock.afterSplit:
+				throw new RuleError('Double after split is not allowed.');
 			case DoubleDownBlock.insufficientChips:
 				throw new RuleError('Insufficient chips for double down.');
 		}
@@ -190,7 +265,7 @@ export class BlackJack {
 	/** 値の同じ 2 枚を 2 つの手札に分け、1 枚ずつ引きます。A を分けたときは、そこで終えます。 */
 	split(): void {
 		if (this.phase !== Phase.action) throw new RuleError('Split is not allowed now.');
-		if (this.hands.length >= MAX_HANDS) throw new RuleError('Maximum number of hands reached.');
+		if (this.hands.length >= (this.multiHandCount > 1 ? MAX_MULTI_HANDS : MAX_HANDS)) throw new RuleError('Maximum number of hands reached.');
 		const { cards, bet, canSplit } = this.currentHand;
 		if (!canSplit) throw new RuleError('Split is not allowed for this hand.');
 		if (this.chips < bet) throw new RuleError('Insufficient chips for split.');
@@ -207,7 +282,7 @@ export class BlackJack {
 	/** 最初の 2 枚で降り、賭け金の半額を受け取ります。 */
 	surrender(): void {
 		if (this.phase !== Phase.action) throw new RuleError('Surrender is not allowed now.');
-		if (this.surrenderRule === SurrenderRule.none) throw new RuleError('Surrender is disabled.');
+		if (this.rules.surrenderRule === SurrenderRule.none) throw new RuleError('Surrender is disabled.');
 		if (!this.currentHand.canSurrender) throw new RuleError('Surrender is not allowed for this hand.');
 		this.giveUp('surrender');
 		this.advance();
@@ -217,8 +292,19 @@ export class BlackJack {
 	get doubleDownBlock(): number {
 		if (this.phase !== Phase.action) return DoubleDownBlock.wrongPhase;
 		if (this.currentHand.cards.length !== 2) return DoubleDownBlock.notTwoCards;
+		if (this.currentHand.fromSplit && !this.rules.doubleAfterSplit) return DoubleDownBlock.afterSplit;
 		if (this.chips < this.currentHand.bet) return DoubleDownBlock.insufficientChips;
 		return DoubleDownBlock.none;
+	}
+
+	/** 今の場面での助言。助言を出さない設定のときと、選ぶ操作がないときは Advice.none です。 */
+	get suggestedAction(): number {
+		if (!this.hintEnabled) return Advice.none;
+		if (this.phase === Phase.insurance) return Advice.declineInsurance;
+		if (this.phase !== Phase.action && this.phase !== Phase.earlySurrender) return Advice.none;
+		const advice = basicStrategy(this.currentHand, this.dealer[0], this.rules.dealerHitsSoft17);
+		// アーリーサレンダーで選べるのは、降りるか続けるかだけです。続けるときは go_trumpcards と同じく stand を返します。
+		return this.phase === Phase.action || advice === Advice.surrender ? advice : Advice.stand;
 	}
 
 	/**
@@ -241,6 +327,35 @@ export class BlackJack {
 		this.dealer = [];
 	}
 
+	/** 手札とディーラーに 1 枚ずつ 2 回配ります。山札が足りなければ、手札を片付けて断ります。 */
+	private deal(amount: number, count: number): void {
+		this.hands = Array.from({ length: count }, () => new Hand([], amount));
+		try {
+			for (let i = 0; i < 2; i++) {
+				for (const hand of this.hands) hand.cards.push(this.draw());
+				this.dealer.push(this.draw());
+			}
+		} catch (error) {
+			this.clearTable();
+			throw error;
+		}
+	}
+
+	/** 最初の手札とディーラーの見えているカードで、サイドベットを精算します。 */
+	private settleSideBets(): void {
+		const [first, second] = this.hands[0].cards;
+		const bets = [
+			{ betType: 1, betAmount: this.perfectPairsBet, outcome: perfectPairs(first, second) },
+			{ betType: 2, betAmount: this.twentyOnePlus3Bet, outcome: twentyOnePlus3(first, second, this.dealer[0]) },
+		];
+		for (const { betType, betAmount, outcome } of bets) {
+			if (betAmount === 0) continue;
+			const payout = betAmount * outcome.odds;
+			if (payout > 0) this.chips += betAmount + payout;
+			this.sideBetResults.push({ betType, resultType: outcome.type, resultName: outcome.name, betAmount, payout });
+		}
+	}
+
 	/** 山札から 1 枚引きます。 */
 	private draw(): Card {
 		if (this.drawn >= this.deck.length) throw new RuleError('deck exhausted');
@@ -254,15 +369,26 @@ export class BlackJack {
 
 	/** インシュランスの後、アーリーサレンダーか操作に進みます。 */
 	private afterInsurance(): void {
-		if (this.surrenderRule === SurrenderRule.early) this.phase = Phase.earlySurrender;
+		if (this.rules.surrenderRule === SurrenderRule.early) this.phase = Phase.earlySurrender;
 		else this.startAction();
 	}
 
-	/** 操作に進みます。最初の 2 枚で 21 があれば、操作せずに終わります。 */
+	/** 次の手札のアーリーサレンダーに進みます。残っていなければ操作に進みます。 */
+	private advanceEarlySurrender(): void {
+		if (this.currentHandIdx + 1 < this.hands.length) this.currentHandIdx++;
+		else this.startAction();
+	}
+
+	/** 操作に進みます。ディーラーか全部の手札が最初の 2 枚で 21 なら、操作せずに終わります。 */
 	private startAction(): void {
 		this.phase = Phase.action;
-		if (isBlackJack(this.dealer) || this.hands.every((hand) => hand.isNatural)) this.finish();
-		else this.advance();
+		this.currentHandIdx = 0;
+		if (isBlackJack(this.dealer) || this.hands.every((hand) => hand.isNatural)) {
+			this.finish();
+			return;
+		}
+		for (const hand of this.hands) hand.stood = hand.isNatural;
+		this.advance();
 	}
 
 	/** 操作中の手札で降ります。 */
@@ -279,13 +405,19 @@ export class BlackJack {
 			this.currentHandIdx = next;
 			return;
 		}
-		if (this.hands.some((hand) => hand.stood)) this.playDealer();
+		if (this.hands.some((hand) => !hand.busted && !hand.surrendered)) this.playDealer();
 		this.finish();
 	}
 
-	/** ディーラーが 17 以上になるまで引きます。山札が尽きたら、そこで止めます。 */
+	/** ディーラーがもう 1 枚引く決まりかを返します。 */
+	private get dealerMustHit(): boolean {
+		const score = scoreOf(this.dealer);
+		return score < 17 || (score === 17 && this.rules.dealerHitsSoft17 && isSoft(this.dealer));
+	}
+
+	/** ディーラーが決まりに従って引きます。山札が尽きたら、そこで止めます。 */
 	private playDealer(): void {
-		while (scoreOf(this.dealer) < 17 && this.drawn < this.deck.length) {
+		while (this.dealerMustHit && this.drawn < this.deck.length) {
 			const card = this.draw();
 			this.dealer.push(card);
 			this.log(-1, 'dealerhit', 'dealerHit', { cards: [card] });

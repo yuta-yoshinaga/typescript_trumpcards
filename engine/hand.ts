@@ -4,15 +4,23 @@ import type { Card } from './card.js';
 export const BUST_OVER = 21;
 
 /** ブラックジャックでのカードの値を返します。J・Q・K は 10、A は 1 です。 */
-function cardValue(card: Card): number {
+export function cardValue(card: Card): number {
 	return Math.min(card.value, 10);
+}
+
+/** A をすべて 1 と数えた点数を計算します。 */
+function hardScoreOf(cards: readonly Card[]): number {
+	return cards.reduce((sum, card) => sum + cardValue(card), 0);
 }
 
 /** 手札の点数を計算します。A は、バーストしない限り 1 枚だけ 11 と数えます。 */
 export function scoreOf(cards: readonly Card[]): number {
-	const hard = cards.reduce((sum, card) => sum + cardValue(card), 0);
-	const hasAce = cards.some((card) => card.value === 1);
-	return hasAce && hard + 10 <= BUST_OVER ? hard + 10 : hard;
+	return hardScoreOf(cards) + (isSoft(cards) ? 10 : 0);
+}
+
+/** A を 11 と数えている手札かを返します。 */
+export function isSoft(cards: readonly Card[]): boolean {
+	return cards.some((card) => card.value === 1) && hardScoreOf(cards) + 10 <= BUST_OVER;
 }
 
 /** 最初の 2 枚だけで 21 かを返します。 */

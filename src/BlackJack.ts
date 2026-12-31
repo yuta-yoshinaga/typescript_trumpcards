@@ -32,7 +32,7 @@ class BlackJack
 	/** ディーラー */
 	private dealer: Player;
 	/** ゲーム終了フラグ */
-	private gameEndFlag: boolean;
+	private gameEndFlag: boolean = false;
 	/** テーマ */
 	private theme: string;
 
@@ -65,9 +65,9 @@ class BlackJack
 		this.dealer.setCardsCnt(0);
 		// *** プレイヤー・ディーラー手札を2枚づつ配る *** //
 		for(var i = 0; i < 2; i++){		
-			this.player.getCards()[this.player.getCardsCnt()] = this.trumpCards.drowCard();
+			this.player.getCards()[this.player.getCardsCnt()] = this.trumpCards.drowCard() as Card;
 			this.player.setCardsCnt(this.player.getCardsCnt() + 1);
-			this.dealer.getCards()[this.dealer.getCardsCnt()] = this.trumpCards.drowCard();
+			this.dealer.getCards()[this.dealer.getCardsCnt()] = this.trumpCards.drowCard() as Card;
 			this.dealer.setCardsCnt(this.dealer.getCardsCnt() + 1);
 		}
 	}
@@ -78,7 +78,7 @@ class BlackJack
 	public playerHit(): void
 	{
 		if(this.gameEndFlag == false){
-			this.player.getCards()[this.player.getCardsCnt()] = this.trumpCards.drowCard();
+			this.player.getCards()[this.player.getCardsCnt()] = this.trumpCards.drowCard() as Card;
 			this.player.setCardsCnt(this.player.getCardsCnt() + 1);
 			var score: number = this.getScore(this.player.getCards(),this.player.getCardsCnt());
 			if(22 <= score) this.playerStand();					// バーストしたので強制終了
@@ -103,7 +103,7 @@ class BlackJack
 			if(score < 17){
 				// *** ディーラーは自分の手持ちのカードの合計が「17」以上になるまで	  *** //
 				// *** ヒットし続ける（カードを引き続ける）							*** //
-				this.dealer.getCards()[this.dealer.getCardsCnt()] = this.trumpCards.drowCard();
+				this.dealer.getCards()[this.dealer.getCardsCnt()] = this.trumpCards.drowCard() as Card;
 				this.dealer.setCardsCnt(this.dealer.getCardsCnt() + 1);
 			}else{
 				// *** ディーラーは自分の手持ちカードの合計が「17」以上になったら	  *** //

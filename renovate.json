@@ -14,6 +14,9 @@
   ],
   "minimumReleaseAge": "7 days",
   "internalChecksFilter": "strict",
+  "constraints": {
+    "npm": "^11.0.0"
+  },
   "automerge": false,
   "vulnerabilityAlerts": {
     "enabled": false
@@ -32,11 +35,13 @@
       "groupSlug": "non-major"
     },
     {
-      "description": "TypeScript 6 deprecates target ES5 and version 7 removes it",
-      "matchPackageNames": [
+      "description": "TypeDoc does not support TypeScript 7 yet",
+      "matchManagers": ["npm"],
+      "matchFileNames": ["typedoc/package.json"],
+      "matchDepNames": [
         "typescript"
       ],
-      "allowedVersions": "<6"
+      "allowedVersions": "<7"
     },
     {
       "description": "These run only on a production release, so no PR check tries them",

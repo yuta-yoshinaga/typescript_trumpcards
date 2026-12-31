@@ -1,7 +1,10 @@
 {
     "compilerOptions": {
-        "target": "ES5",
-        "module": "commonjs",
+        "target": "ES2022",
+        "module": "preserve",
+        "moduleDetection": "legacy",
+        "strict": true,
+        "types": [],
         "sourceMap": true
     }
 }

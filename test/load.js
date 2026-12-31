@@ -20,6 +20,8 @@ function load(random) {
     // Node only reports coverage for scripts whose name is a file URL.
     vm.runInContext(fs.readFileSync(full, 'utf8'), context, { filename: pathToFileURL(full).href });
   }
+  // ES2022 classes are lexical bindings, so expose them on the VM context for tests.
+  vm.runInContext('this.Card = Card; this.TrumpCards = TrumpCards; this.Player = Player; this.BlackJack = BlackJack;', context);
   return context;
 }
 

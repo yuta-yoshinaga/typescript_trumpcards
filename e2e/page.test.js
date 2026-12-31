@@ -150,6 +150,52 @@ test('every theme in the menu loads its own style', async () => {
   }
 });
 
+test('a theme survives a reload', async () => {
+  await chooseTheme('Flatly');
+  await page.waitForFunction(() => [...document.styleSheets].some((sheet) => /\/flatly\//i.test(sheet.href || '')));
+  const light = await background();
+  await page.reload();
+  await waitForCards(4);
+  await page.waitForFunction((color) => getComputedStyle(document.body).backgroundColor === color, light);
+  await openSettings();
+  assert.equal(await page.locator('#theme input:checked').inputValue(), 'Flatly');
+});
+
+// Bootswatch 5 renamed these themes, and a browser may still hold an old name or a broken value.
+for (const [saved, shown] of [['Paper', 'Materia'], ['Readable', 'Litera'], ['NoSuchTheme', 'Darkly']]) {
+  test(`the saved theme ${saved} opens as ${shown}`, async () => {
+    await page.evaluate((theme) => localStorage.setItem('blackJack', JSON.stringify({ theme })), saved);
+    await page.reload();
+    await waitForCards(4);
+    await openSettings();
+    assert.equal(await page.locator('#theme input:checked').inputValue(), shown);
+    assert.equal(await page.evaluate((theme) => [...document.styleSheets].filter((sheet) => (sheet.href || '').includes(`/theme/${theme}/`)).length, shown.toLowerCase()), 1);
+  });
+}
+
+test('the default button and apply bring back Darkly', async () => {
+  const dark = await background();
+  await chooseTheme('Flatly');
+  await page.waitForFunction((old) => getComputedStyle(document.body).backgroundColor !== old, dark);
+  await openSettings();
+  await button('デフォルト設定').click();
+  await button('適用').click();
+  await page.waitForFunction((color) => getComputedStyle(document.body).backgroundColor === color, dark);
+});
+
+test('the settings do not announce the result again', async () => {
+  await deal([10, 10], [10, 9]);
+  const messages = [];
+  page.on('dialog', async (dialog) => { messages.push(dialog.message()); await dialog.accept(); });
+  await button('スタンド').click();
+  await waitForCards(4);
+  await chooseTheme('Flatly');
+  await openSettings();
+  await button('キャンセル').click();
+  await button('適用').waitFor({ state: 'hidden' });
+  assert.deepEqual(messages, ['あなたの勝ちです。']);
+});
+
 test('cancel keeps the theme', async () => {
   const before = await background();
   await openSettings();
@@ -157,4 +203,6 @@ test('cancel keeps the theme', async () => {
   await button('キャンセル').click();
   await button('適用').waitFor({ state: 'hidden' });
   assert.equal(await background(), before);
+  await openSettings();
+  assert.equal(await page.locator('#theme input:checked').inputValue(), 'Darkly');
 });

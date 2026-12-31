@@ -94,10 +94,7 @@ function setUi() {
 
 function getImagePath(card) {
     var resImage = './images/';
-    if(card.getType() == DEF_CARD_TYPE_JOKER){
-        // *** ジョーカー *** //
-        resImage += 'x';
-    }else if(card.getType() == DEF_CARD_TYPE_SPADE){
+    if(card.getType() == DEF_CARD_TYPE_SPADE){
         // *** スペード *** //
         resImage += 's';
     }else if(card.getType() == DEF_CARD_TYPE_CLOVER){

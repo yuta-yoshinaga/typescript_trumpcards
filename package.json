@@ -4,7 +4,7 @@
   "private": true,
   "license": "MIT",
   "scripts": {
-    "build": "tsc -p src --outDir dst",
+    "build": "tsc -p src --outDir dst && bash scripts/build-libraries.sh",
     "typecheck": "tsc -p src --noEmit",
     "lint": "biome lint --error-on-warnings",
     "pretest": "npm run build",
@@ -12,14 +12,18 @@
     "test": "node --test 'test/**/*.test.js'",
     "coverage": "node --test --experimental-test-coverage --test-coverage-include='dst/*.js' --test-coverage-lines=80 --test-coverage-branches=80 'test/**/*.test.js'",
     "site": "npm run build && bash scripts/build-site.sh && npm run docs",
-    "docs": "typedoc"
+    "docs": "typedoc/node_modules/.bin/typedoc --options typedoc/typedoc.json",
+    "pretest:browser": "npm run build && bash scripts/build-site.sh",
+    "test:browser": "node --test e2e/page.test.js"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
-    "typedoc": "0.28.20",
-    "typescript": "5.9.3"
+    "playwright": "1.66.1",
+    "typescript": "7.1.2"
   },
-  "overrides": {
-    "minimatch": "^11.0.9"
+  "dependencies": {
+    "bootstrap": "5.3.9",
+    "bootswatch": "5.3.8",
+    "jquery": "4.1.0"
   }
 }

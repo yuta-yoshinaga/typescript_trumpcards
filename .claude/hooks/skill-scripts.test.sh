@@ -36,7 +36,7 @@ if [[ "$1 $2" == 'pr view' ]]; then
   [[ "$*" != *comments* ]] || data='{"comments":[]}'
   jq -r "${*: -1}" <<< "$data"
 elif [[ "$1 $2" == 'pr checks' ]]; then
-  jobs='[{"bucket":"pass","name":"Hook Tests"},{"bucket":"pass","name":"Lint"},{"bucket":"pass","name":"Tests"}]'
+  jobs='[{"bucket":"pass","name":"Hook Tests"},{"bucket":"pass","name":"Lint"},{"bucket":"pass","name":"Tests"},{"bucket":"pass","name":"Browser Tests"}]'
   case ${GH_MODE:-green} in
     pending) data=$(jq -c '.[0].bucket="pending"' <<< "$jobs") ;;
     failing) data=$(jq -c '.[0].bucket="fail"' <<< "$jobs") ;;

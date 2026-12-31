@@ -15,8 +15,9 @@ if [[ ! -f "$root/dst/BlackJack.js" ]]; then
 fi
 
 mkdir -p "$out"
-rm -rf "$out/index.html" "$out/css" "$out/fonts" "$out/images" "$out/js" "$out/dst"
+rm -rf "$out/index.html" "$out/css" "$out/images" "$out/js" "$out/dst"
 cp "$root/index.html" "$out/index.html"
-cp -R "$root/css" "$root/fonts" "$root/images" "$root/js" "$out/"
+cp -R "$root/css" "$root/images" "$root/js" "$out/"
 mkdir -p "$out/dst"
 find "$root/dst" -maxdepth 1 -type f -name '*.js' -exec cp {} "$out/dst/" \;
+cp -R "$root/dst/lib" "$out/dst/lib"

@@ -14,13 +14,17 @@
   ],
   "minimumReleaseAge": "7 days",
   "internalChecksFilter": "strict",
+  "constraints": {
+    "npm": "^11.0.0"
+  },
   "automerge": false,
+  "platformAutomerge": false,
   "vulnerabilityAlerts": {
     "enabled": false
   },
   "packageRules": [
     {
-      "description": "Group small updates to reduce pull requests",
+      "description": "Small updates arrive as one pull request, and merge into develop after every check passes",
       "matchUpdateTypes": [
         "minor",
         "patch",
@@ -29,14 +33,21 @@
         "digest"
       ],
       "groupName": "non-major updates",
-      "groupSlug": "non-major"
+      "groupSlug": "non-major",
+      "automerge": true
     },
     {
-      "description": "TypeScript 6 deprecates target ES5 and version 7 removes it",
-      "matchPackageNames": [
+      "description": "TypeDoc does not support TypeScript 7 yet",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchFileNames": [
+        "typedoc/package.json"
+      ],
+      "matchDepNames": [
         "typescript"
       ],
-      "allowedVersions": "<6"
+      "allowedVersions": "<7"
     },
     {
       "description": "These run only on a production release, so no PR check tries them",
@@ -45,7 +56,8 @@
         "ncipollo/release-action"
       ],
       "groupName": "release actions",
-      "groupSlug": "release-actions"
+      "groupSlug": "release-actions",
+      "automerge": false
     },
     {
       "description": "These deploy actions do not run on pull requests, so a person must read the updates",
@@ -54,7 +66,20 @@
         "actions/deploy-pages"
       ],
       "groupName": "pages actions",
-      "groupSlug": "pages-actions"
+      "groupSlug": "pages-actions",
+      "automerge": false
+    },
+    {
+      "matchPackageNames": [
+        "bootstrap",
+        "bootswatch"
+      ],
+      "groupName": "bootstrap",
+      "groupSlug": "bootstrap",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "description": "The themes are built on Bootstrap, so a major version must move together"
     }
   ]
 }

@@ -32,7 +32,7 @@ test('every file that index.html loads is in the site', () => {
 test('every theme that the menu offers is in the site', () => {
   const themes = Array.from(read('index.html').matchAll(/<input type="radio"[^>]*value="([^"]+)"/g), (match) => match[1]);
   assert.ok(themes.includes('Darkly'));
-  assert.deepEqual(themes.filter((theme) => !inSite(`css/theme/${theme}/bootstrap.min.css`)), []);
+  assert.deepEqual(themes.filter((theme) => !inSite(`dst/lib/theme/${theme.toLowerCase()}/bootstrap.min.css`)), []);
 });
 
 test('every card image is in the site', () => {
@@ -44,9 +44,15 @@ test('every card image is in the site', () => {
 });
 
 test('the site holds only what the page needs', () => {
-  assert.deepEqual(fs.readdirSync(site).sort(), ['css', 'dst', 'fonts', 'images', 'index.html', 'js']);
+  assert.deepEqual(fs.readdirSync(site).sort(), ['css', 'dst', 'images', 'index.html', 'js']);
   assert.deepEqual(fs.readdirSync(path.join(site, 'dst')).sort(), [
-    'BlackJack.js', 'Card.js', 'Player.js', 'TrumpCards.js',
+    'BlackJack.js', 'Card.js', 'Player.js', 'TrumpCards.js', 'lib',
+  ]);
+  assert.deepEqual(fs.readdirSync(path.join(site, 'dst', 'lib')).sort(), [
+    'bootstrap.bundle.min.js', 'jquery.min.js', 'theme',
+  ]);
+  assert.deepEqual(fs.readdirSync(path.join(site, 'dst', 'lib', 'theme')).sort(), [
+    'cerulean', 'cosmo', 'cyborg', 'darkly', 'flatly', 'journal', 'litera', 'lumen', 'materia', 'sandstone', 'simplex', 'slate', 'solar', 'spacelab', 'superhero', 'united', 'yeti',
   ]);
 });
 
@@ -57,8 +63,8 @@ test('a second build leaves no old file behind', () => {
   assert.equal(fs.existsSync(old), false);
 });
 
-// A wildcard in typedoc.json fails with the patched minimatch, so the sources are listed there.
+// A wildcard in typedoc/typedoc.json fails with the patched minimatch, so the sources are listed there.
 test('every source file is in the API documentation', () => {
   const sources = fs.readdirSync(path.join(root, 'src')).filter((name) => name.endsWith('.ts'));
-  assert.deepEqual(JSON.parse(read('typedoc.json')).entryPoints, sources.sort().map((name) => `src/${name}`));
+  assert.deepEqual(JSON.parse(read('typedoc/typedoc.json')).entryPoints, sources.sort().map((name) => `../src/${name}`));
 });

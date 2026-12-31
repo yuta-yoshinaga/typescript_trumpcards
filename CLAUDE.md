@@ -33,7 +33,7 @@ scripts/shared-hooks.sh sync <40-digit SHA>
 ## Tests and style
 
 - Tests are `test/*.test.js` using `node:test`. `test/load.js` reads `dst/` in a fresh `node:vm` context. Tests do not depend on shuffle order; hands are set by directly replacing private fields. Expected values record current behavior.
-- The tests record that a player-only natural 21 beats a 3-or-more-card 21, while a dealer-only natural 21 ties. Whether that behavior is intended is unconfirmed.
+- A natural (21 with the first two cards) beats a drawn 21 for either side, and two naturals tie, as in `go_trumpcards`.
 - `src/`, `js/`, `index.html`, and `README.md` use CRLF; `src/` uses tabs. New files use LF.
 
 ## Hooks and workflow

@@ -15,7 +15,7 @@ verdict() {
   if grep -Fxq "$1" "$TMP/case.out"; then echo "ok - $1"; PASS=$((PASS+1)); else echo "FAIL - expected $1"; cat "$TMP/case.out"; FAIL=$((FAIL+1)); fi
 }
 repo="$TMP/repo"
-mkdir -p "$repo/.claude/skills/land-pr/scripts" "$repo/.claude/skills/mutation-proof/scripts" "$repo/dist" "$repo/test" "$TMP/bin"
+mkdir -p "$repo/.claude/skills/land-pr/scripts" "$repo/.claude/skills/mutation-proof/scripts" "$repo/dst" "$repo/test" "$TMP/bin"
 git -C "$repo" init -q -b develop
 git -C "$repo" config user.name 'Hook Test'
 git -C "$repo" config user.email 'hook-test@example.invalid'
@@ -42,7 +42,6 @@ elif [[ "$1 $2" == 'pr checks' ]]; then
     failing) data=$(jq -c '.[0].bucket="fail"' <<< "$jobs") ;;
     cancel) data=$(jq -c '.[0].bucket="cancel"' <<< "$jobs") ;;
     missing) data=$(jq -c '.[1:]' <<< "$jobs") ;;
-    no-page) data=$(jq -c '.[0:-1]' <<< "$jobs") ;;
     others) data='[{"bucket":"pass","name":"Other workflow"}]' ;;
     aging) data=$(jq -c '.+[{"bucket":"pending","name":"renovate/stability-days"}]' <<< "$jobs") ;;
     aging-four) data=$(jq -c '.[1:]+[{"bucket":"pending","name":"renovate/stability-days"}]' <<< "$jobs") ;;
@@ -56,7 +55,6 @@ export PATH="$TMP/bin:$PATH" GH_STATE="$TMP/gh-state" GATE_RETRY_WAIT=0
 mkdir -p "$GH_STATE"
 merge="$repo/.claude/skills/land-pr/scripts/merge-gate.sh"
 check 'merge gate all pass' 0 env GH_MODE=green GH_SHA=abc123 bash "$merge" 12 abc123
-check 'merge gate exactly three required jobs' 0 env GH_MODE=green GH_SHA=abc123 bash "$merge" 12 abc123
 check 'merge gate pending blocks' 1 env GH_MODE=pending GH_SHA=abc123 bash "$merge" 12 abc123
 check 'merge gate failing blocks' 1 env GH_MODE=failing GH_SHA=abc123 bash "$merge" 12 abc123
 check 'merge gate cancelled blocks' 1 env GH_MODE=cancel GH_SHA=abc123 bash "$merge" 12 abc123

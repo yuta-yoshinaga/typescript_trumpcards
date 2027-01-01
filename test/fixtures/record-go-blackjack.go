@@ -23,9 +23,6 @@ import (
 	"github.com/yuta-yoshinaga/go_trumpcards/internal/usecase"
 )
 
-// countingAndCPU also records counting and computer players.
-const countingAndCPU = false
-
 type step struct {
 	Command string          `json:"command"`
 	Amount  *int            `json:"amount,omitempty"`
@@ -281,6 +278,10 @@ func play(r *rand.Rand) game {
 			cut("stuck on a finished hand")
 			return false
 		}
+		if cmd == "split" && len(o.Hands) > 1 && o.Message == "deck exhausted" {
+			cut("a hand from a split is no longer one after another split runs out of cards")
+			return false
+		}
 		g.Steps = append(g.Steps, step{cmd, amount, options, json.RawMessage(out), made})
 		if made {
 			flag("new deck of %d", o.DeckCount)
@@ -328,22 +329,18 @@ func play(r *rand.Rand) game {
 		if r.Intn(2) == 0 {
 			m["surrenderRule"] = one(0, 1, 2, 3)
 		}
-		if countingAndCPU {
-			if r.Intn(3) > 0 {
-				m["countingEnabled"] = r.Intn(4) > 0
-			}
-			if r.Intn(2) == 0 {
-				m["countingSystem"] = one(0, 1, 2, 3, 3, 2, 1, 4)
-			}
-			if r.Intn(3) > 0 {
-				m["cpuPlayerCount"] = one(0, 1, 2, 3, 1, 2, 3, 4)
-			}
+		if r.Intn(3) > 0 {
+			m["countingEnabled"] = r.Intn(4) > 0
+		}
+		if r.Intn(2) == 0 {
+			m["countingSystem"] = one(0, 1, 2, 3, 3, 2, 1, 4)
+		}
+		if r.Intn(3) > 0 {
+			m["cpuPlayerCount"] = one(0, 1, 2, 3, 1, 2, 3, 4)
 		}
 		return m
 	}
-	if countingAndCPU {
-		settings = append(settings, "togglecounting", "setcountingsystem", "setcpucount")
-	}
+	settings = append(settings, "togglecounting", "setcountingsystem", "setcpucount")
 	if r.Intn(4) > 0 {
 		if !do("reset", nil, config()) {
 			return g

@@ -10,6 +10,8 @@ const { basicStrategy } = require('../dst/engine/strategy.js');
 const { perfectPairs, twentyOnePlus3 } = require('../dst/engine/side-bets.js');
 const { newDeck } = require('../dst/engine/card.js');
 const { Hand } = require('../dst/engine/hand.js');
+const { countingValue, isBalanced } = require('../dst/engine/counting.js');
+const { CpuSeat, countingBet } = require('../dst/engine/cpu.js');
 
 // What go_trumpcards 33bf1406c answers to the same deck and commands.
 // GO_BLACKJACK names a larger recording to replay instead.
@@ -210,7 +212,133 @@ test('without options, a game deals from 52 different shuffled cards', () => {
 
 test('a command that is not there yet is an error, not a silent no-op', () => {
   const { game } = start(['s5', 'h9', 's6', 'h8']);
-  for (const command of ['togglecounting', 'setcpucount', 'nothing']) {
+  for (const command of ['nothing', 'toString']) {
     assert.throws(() => game.exec({ command }), new RegExp(command));
+  }
+});
+
+// A, 2, 3, ... 10, J, Q, K
+for (const [system, name, values] of [
+  [0, 'Hi-Lo', [-1, 1, 1, 1, 1, 1, 0, 0, 0, -1, -1, -1, -1]],
+  [1, 'KO', [-1, 1, 1, 1, 1, 1, 1, 0, 0, -1, -1, -1, -1]],
+  [2, 'Zen', [-1, 1, 1, 2, 2, 2, 1, 0, -1, -2, -2, -2, -2]],
+  [3, 'Omega II', [0, 1, 1, 2, 2, 2, 1, 0, -1, -2, -2, -2, -2]],
+]) {
+  test(`${name} counts each card as Go does`, () => {
+    assert.deepEqual(
+      values.map((_, i) => countingValue({ design: 'SPADE', value: i + 1 }, system)),
+      values,
+    );
+    assert.equal(isBalanced(system), system !== 1);
+  });
+}
+
+for (const [count, chips, bet] of [
+  [-3, 1000, 50],
+  [1.99, 1000, 50],
+  [2, 1000, 100],
+  [3, 1000, 200],
+  [4, 1000, 400],
+  [4.99, 1000, 400],
+  [5, 1000, 800],
+  [20, 1000, 800],
+  [5, 335, 330],
+  [0, 45, 40],
+  [0, 9, 0],
+]) {
+  test(`a computer player with ${chips} chips bets ${bet} at a count of ${count}`, () => assert.equal(countingBet(count, chips), bet));
+}
+
+test('computer players sit down at the next reset, and keep their chips after it', () => {
+  // you 10 9, dealer 10 7, the computer player 10 10: it stands and wins 50
+  const { exec } = start(['s10', 'h10', 's9', 'h7', 'c10', 'd10']);
+  assert.equal(exec('setcpucount', 1).cpuPlayers, undefined);
+  assert.deepEqual(exec('reset').cpuPlayers.map(({ chips }) => chips), [1000]);
+  const dealt = exec('bet', 10).cpuPlayers[0];
+  assert.deepEqual([dealt.chips, dealt.hands[0].bet, dealt.hands[0].score], [950, 50, 20]);
+  assert.equal(exec('stand').cpuPlayers[0].chips, 1050);
+  const [next] = exec('reset').cpuPlayers;
+  assert.deepEqual([next.chips, next.hands.length, next.hands[0].bet, next.hands[0].cards], [1050, 1, 0, []]);
+  assert.equal(exec('setcpucount', 0).cpuPlayers.length, 1);
+  assert.equal(exec('reset').cpuPlayers, undefined);
+});
+
+test('the hidden card of the dealer is counted only when the dealer shows it', () => {
+  // you 10 9, dealer 10 and a hidden 5, then a 6: 21
+  const { exec } = start(['s10', 'h10', 's9', 'h5', 'c6']);
+  exec('togglecounting');
+  assert.equal(exec('bet', 10).runningCount, -2);
+  assert.equal(exec('stand').runningCount, 0);
+});
+
+test('a count goes back to 0 with another counting system, not when it is only switched off', () => {
+  const { exec } = play([cards(['s10', 'h10', 's9', 'h7', ...Array(20).fill('c5')])]);
+  exec('togglecounting');
+  exec('bet', 10);
+  exec('stand');
+  exec('reset');
+  assert.equal(exec('togglecounting').runningCount, -2);
+  assert.equal(exec('setcountingsystem', 2).runningCount, 0);
+});
+
+test('KO has no true count', () => {
+  const { exec } = start(['s10', 'h10', 's9', 'h7', 'c5']);
+  exec('togglecounting');
+  exec('setcountingsystem', 1);
+  const { runningCount, trueCount } = exec('bet', 10);
+  assert.deepEqual([runningCount, trueCount], [-2, 0]);
+});
+
+test('a split that runs out of cards leaves the count as it was, with counting off as well', () => {
+  // go_trumpcards changes the count here even with counting off. That is a bug, and is not copied.
+  const { exec } = start(['s8', 'h10', 'c8', 'h7', 'd5']);
+  exec('bet', 10);
+  assert.equal(exec('split').message, 'deck exhausted');
+  assert.equal(exec('hit').runningCount, 0);
+});
+
+test('a second split that runs out of cards still leaves a hand from a split', () => {
+  // go_trumpcards forgets the first split here, and then allows to double down. That is a bug, and is not copied.
+  const { exec } = start(['s8', 'h10', 'c8', 'h7', 'd8', 'd5']);
+  exec('toggledas');
+  exec('bet', 10);
+  assert.equal(exec('split').doubleDownBlock, 3);
+  const refused = exec('split');
+  assert.deepEqual([refused.message, refused.doubleDownBlock], ['deck exhausted', 3]);
+});
+
+/** A computer player with two eights against a six, after it has drawn `names` in turn, the last one again and again. */
+function playEights(names, rules) {
+  const seat = new CpuSeat();
+  seat.chips = 950;
+  seat.hands = [new Hand(cards(['s8', 'h8']), 50)];
+  const deck = cards(names);
+  const draw = () => (deck.length > 1 ? deck.shift() : deck[0]);
+  seat.play({ dealerUp: cards(['d6'])[0], hitsSoft17: false, doubleAfterSplit: true, surrenderAllowed: true, draw, count() {}, ...rules });
+  return seat;
+}
+
+test('a computer player splits up to four hands', () => {
+  const { chips, hands } = playEights(['c8']);
+  assert.deepEqual([chips, hands.length], [800, 4]);
+});
+
+for (const [doubleAfterSplit, bets] of [
+  [true, [100, 50]],
+  [false, [50, 50]],
+]) {
+  test(`with doubleAfterSplit ${doubleAfterSplit}, a computer player with 8 and 3 after a split bets ${bets[0]}`, () => {
+    const { hands } = playEights(['c3', 'c10', 'd10'], { doubleAfterSplit });
+    assert.deepEqual(hands.map(({ score }) => score), [21, 18]);
+    assert.deepEqual(hands.map(({ bet }) => bet), bets);
+  });
+}
+
+test('a computer player gets new chips only when it cannot bet any more', () => {
+  const seat = new CpuSeat();
+  for (const [chips, next] of [[9, 1000], [10, 10]]) {
+    seat.chips = chips;
+    seat.reset();
+    assert.equal(seat.chips, next);
   }
 });

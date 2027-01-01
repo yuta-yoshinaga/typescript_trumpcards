@@ -10,6 +10,7 @@ import {
 	type TableRules,
 } from './blackjack.js';
 import type { Card } from './card.js';
+import type { CpuSeat } from './cpu.js';
 import { type Hand, isBlackJack, type Result, scoreOf } from './hand.js';
 
 export type { Card };
@@ -32,6 +33,16 @@ export type HandResponse = {
 	bonusAmount: number;
 };
 
+/** コンピューターの席の応答です。手札の勝敗は付きません。 */
+export type CpuPlayerResponse = {
+	/** チップ */
+	chips: number;
+	/** 手札 */
+	hands: Omit<HandResponse, 'result' | 'netChange'>[];
+	/** インシュランスの額 */
+	insuranceBet: number;
+};
+
 /** go_trumpcards の BlackJackResponse と同じ形の応答です。 */
 export type BlackJackResponse = {
 	dealer: { score: number; cards: Card[]; chips: number };
@@ -51,20 +62,16 @@ export type BlackJackResponse = {
 	sideBetResults?: SideBetResult[];
 	message: string;
 	messageCode?: string;
-} & TableRules &
-	typeof notYet;
+	/** 山札を作ってから見えたカードのカウント */
+	runningCount: number;
+	/** 残りの山札 1 デッキあたりのカウント */
+	trueCount: number;
+	/** コンピューターの席。いなければ省きます。 */
+	cpuPlayers?: CpuPlayerResponse[];
+} & TableRules;
 
 /** 棋譜の応答です。ラウンドが終わるまでは空です。 */
 export type ActionLogResponse = { entries: BlackJack['actionLog'] };
-
-/** まだ作っていない機能の項目です。go_trumpcards の初期値を返します。 */
-const notYet = {
-	countingEnabled: false,
-	countingSystem: 0,
-	runningCount: 0,
-	trueCount: 0,
-	cpuPlayerCount: 0,
-};
 
 /** ラウンドの結果ごとの文と翻訳キーです。 */
 const resultMessages = {
@@ -105,6 +112,9 @@ const actions = {
 	setdeckcount: (game: BlackJack, { amount = 0 }: CommandOptions) => game.setDeckCount(amount),
 	setsurrenderrule: (game: BlackJack, { amount = 0 }: CommandOptions) => game.setRules({ surrenderRule: amount }),
 	setpenetration: (game: BlackJack, { amount = 0 }: CommandOptions) => game.setRules({ deckPenetration: amount }),
+	togglecounting: (game: BlackJack) => game.setRules({ countingEnabled: !game.rules.countingEnabled }),
+	setcountingsystem: (game: BlackJack, { amount = 0 }: CommandOptions) => game.setRules({ countingSystem: amount }),
+	setcpucount: (game: BlackJack, { amount = 0 }: CommandOptions) => game.setRules({ cpuPlayerCount: amount }),
 	togglesoft17: (game: BlackJack) => game.setRules({ dealerHitsSoft17: !game.rules.dealerHitsSoft17 }),
 	toggledas: (game: BlackJack) => game.setRules({ doubleAfterSplit: !game.rules.doubleAfterSplit }),
 };
@@ -148,7 +158,6 @@ export class BlackJackGame {
 		const { game } = this;
 		const ended = game.phase === Phase.end;
 		return {
-			...notYet,
 			dealer: {
 				score: ended ? scoreOf(game.dealer) : 0,
 				cards: ended ? game.dealer : game.dealer.slice(0, 1),
@@ -166,12 +175,24 @@ export class BlackJackGame {
 			suggestedAction: game.suggestedAction,
 			deckCount: game.deckCount,
 			multiHandCount: game.multiHandCount,
+			runningCount: game.runningCount,
+			trueCount: game.trueCount,
+			...(game.cpuSeats.length > 0 && { cpuPlayers: game.cpuSeats.map((seat) => this.respondSeat(seat)) }),
 			perfectPairsBet: game.perfectPairsBet,
 			twentyOnePlus3Bet: game.twentyOnePlus3Bet,
 			...(game.sideBetResults.length > 0 && { sideBetResults: game.sideBetResults }),
 			message: '',
 			...(ended && resultMessages[game.roundResult]),
 			...(refusal !== undefined && { message: refusal, messageCode: undefined }),
+		};
+	}
+
+	/** コンピューターの席 1 つを応答の形にします。 */
+	private respondSeat(seat: CpuSeat): CpuPlayerResponse {
+		return {
+			chips: seat.chips,
+			hands: seat.hands.map((hand) => this.respondHand(hand, false)),
+			insuranceBet: seat.insuranceBet,
 		};
 	}
 

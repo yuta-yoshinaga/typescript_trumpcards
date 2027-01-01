@@ -1,4 +1,6 @@
 import { type Card, newDeck } from './card.js';
+import { CountingSystem, countingValue, isBalanced } from './counting.js';
+import { CpuSeat, type CpuTable } from './cpu.js';
 import { BUST_OVER, Hand, isBlackJack, isSoft, type Result, scoreOf } from './hand.js';
 import { perfectPairs, twentyOnePlus3 } from './side-bets.js';
 import { Advice, basicStrategy } from './strategy.js';
@@ -24,6 +26,12 @@ export type TableRules = {
 	deckPenetration: number;
 	/** サレンダーのルール */
 	surrenderRule: number;
+	/** 見えたカードを数えるか */
+	countingEnabled: boolean;
+	/** カードの数え方 */
+	countingSystem: number;
+	/** コンピューターの人数。次のリセットで席に着きます。 */
+	cpuPlayerCount: number;
 };
 
 /** 最初の卓のルール */
@@ -32,6 +40,9 @@ export const DEFAULT_RULES: Readonly<TableRules> = {
 	doubleAfterSplit: true,
 	deckPenetration: 75,
 	surrenderRule: SurrenderRule.late,
+	countingEnabled: false,
+	countingSystem: CountingSystem.hiLo,
+	cpuPlayerCount: 0,
 };
 
 /** 賭けるときに選べるものです。 */
@@ -54,6 +65,10 @@ const MAX_HANDS = 4;
 const MAX_MULTI_HANDS = 8;
 /** 選べるデッキ数 */
 const DECK_COUNTS = [1, 2, 4, 6, 8];
+/** コンピューターの人数の上限 */
+const MAX_CPU_PLAYERS = 3;
+/** コンピューターがインシュランスを選ぶカウント */
+const INSURANCE_COUNT = 3;
 /** 選べる deckPenetration */
 const PENETRATIONS = [50, 75];
 
@@ -69,6 +84,11 @@ export type LogEntry = {
 	detailParams?: Record<string, string>;
 	cards?: Card[];
 };
+
+/** 値が 0 から max までの整数でなければ断ります。 */
+function checkRange(name: string, value: number, max: number): void {
+	if (!Number.isInteger(value) || value < 0 || value > max) throw new RuleError(`${name} must be 0-${max}, got ${value}`);
+}
 
 /** 賭け金の決まりに合う額かを返します。 */
 function isValidBet(amount: number): boolean {
@@ -105,6 +125,10 @@ export class BlackJack {
 	twentyOnePlus3Bet = 0;
 	/** サイドベットの結果 */
 	sideBetResults: SideBetResult[] = [];
+	/** コンピューターの席 */
+	cpuSeats: CpuSeat[] = [];
+	/** 山札を作ってから見えたカードのカウント */
+	runningCount = 0;
 	/** このラウンドの棋譜 */
 	actionLog: LogEntry[] = [];
 	/** 新しい山札を作る関数 */
@@ -136,10 +160,15 @@ export class BlackJack {
 		this.sideBetResults = [];
 		this.actionLog = [];
 		if (this.chips < MIN_BET) this.chips = DEFAULT_CHIPS;
+		if (this.cpuSeats.length !== this.rules.cpuPlayerCount) {
+			this.cpuSeats = Array.from({ length: this.rules.cpuPlayerCount }, () => new CpuSeat());
+		}
+		for (const seat of this.cpuSeats) seat.reset();
 		const remaining = this.deck.length - this.drawn;
 		if (this.deckOutdated || remaining * 100 < this.deck.length * (100 - this.rules.deckPenetration)) {
 			this.deck = this.newDeck(this.deckCount);
 			this.drawn = 0;
+			this.runningCount = 0;
 			this.deckOutdated = false;
 		}
 	}
@@ -149,12 +178,13 @@ export class BlackJack {
 		if (this.phase !== Phase.bet) throw new RuleError('Config can only be changed during the bet phase.');
 		const rules = { ...this.rules, ...changes };
 		rules.deckPenetration ||= DEFAULT_RULES.deckPenetration;
-		if (!Object.values<number>(SurrenderRule).includes(rules.surrenderRule)) {
-			throw new RuleError(`surrender rule must be 0-2, got ${rules.surrenderRule}`);
-		}
+		checkRange('CPU player count', rules.cpuPlayerCount, MAX_CPU_PLAYERS);
+		checkRange('counting system', rules.countingSystem, CountingSystem.omegaII);
+		checkRange('surrender rule', rules.surrenderRule, SurrenderRule.none);
 		if (!PENETRATIONS.includes(rules.deckPenetration)) {
 			throw new RuleError(`deck penetration must be 50 or 75, got ${rules.deckPenetration}`);
 		}
+		if (rules.countingSystem !== this.rules.countingSystem) this.runningCount = 0;
 		this.rules = rules;
 	}
 
@@ -183,9 +213,13 @@ export class BlackJack {
 		this.twentyOnePlus3Bet = twentyOnePlus3Bet;
 		this.log(0, 'bet', 'bet', { detailParams: { amount: String(amount) } });
 		this.settleSideBets();
+		this.dealCpus();
 		if (this.dealer[0].value === 1) {
 			this.insuranceAvailable = true;
 			this.phase = Phase.insurance;
+			if (this.rules.countingEnabled && this.decisionCount >= INSURANCE_COUNT) {
+				for (const seat of this.cpuSeats) seat.insure();
+			}
 		} else {
 			this.afterInsurance();
 		}
@@ -227,6 +261,7 @@ export class BlackJack {
 		if (this.phase !== Phase.action) throw new RuleError('Hit is not allowed now.');
 		const card = this.draw();
 		this.currentHand.cards.push(card);
+		this.count(card);
 		this.log(0, 'hit', 'hit', { cards: [card] });
 		if (this.currentHand.busted) this.advance();
 	}
@@ -257,6 +292,7 @@ export class BlackJack {
 		hand.bet *= 2;
 		hand.doubled = true;
 		hand.cards.push(card);
+		this.count(card);
 		hand.stood = !hand.busted;
 		this.log(0, 'doubledown', 'doubleDown', { cards: [card] });
 		this.advance();
@@ -269,7 +305,9 @@ export class BlackJack {
 		const { cards, bet, canSplit } = this.currentHand;
 		if (!canSplit) throw new RuleError('Split is not allowed for this hand.');
 		if (this.chips < bet) throw new RuleError('Insufficient chips for split.');
-		const pair = [this.draw(), this.draw()].map((card, i) => new Hand([cards[i], card], bet, true));
+		const drawn = [this.draw(), this.draw()];
+		for (const card of drawn) this.count(card);
+		const pair = drawn.map((card, i) => new Hand([cards[i], card], bet, true));
 		this.chips -= bet;
 		this.hands.splice(this.currentHandIdx, 1, ...pair);
 		this.log(0, 'split', 'split');
@@ -297,6 +335,12 @@ export class BlackJack {
 		return DoubleDownBlock.none;
 	}
 
+	/** 残りの山札 1 デッキあたりのカウント。残りが 1 デッキより少なければ 1 デッキと見ます。KO では 0 です。 */
+	get trueCount(): number {
+		if (!isBalanced(this.rules.countingSystem)) return 0;
+		return this.runningCount / Math.max(1, (this.deck.length - this.drawn) / 52);
+	}
+
 	/** 今の場面での助言。助言を出さない設定のときと、選ぶ操作がないときは Advice.none です。 */
 	get suggestedAction(): number {
 		if (!this.hintEnabled) return Advice.none;
@@ -313,6 +357,23 @@ export class BlackJack {
 	 */
 	get roundResult(): Result {
 		return this.judge(this.hands[0]);
+	}
+
+	/** コンピューターが判断に使うカウント */
+	private get decisionCount(): number {
+		return isBalanced(this.rules.countingSystem) ? this.trueCount : this.runningCount;
+	}
+
+	/** コンピューターに渡す、卓のルールと山札 */
+	private get cpuTable(): CpuTable {
+		return {
+			dealerUp: this.dealer[0],
+			hitsSoft17: this.rules.dealerHitsSoft17,
+			doubleAfterSplit: this.rules.doubleAfterSplit,
+			surrenderAllowed: this.rules.surrenderRule !== SurrenderRule.none,
+			draw: () => this.tryDraw(),
+			count: (card) => this.count(card),
+		};
 	}
 
 	/** 操作中の手札。操作の段階では、いつも終わっていない手札です。 */
@@ -356,10 +417,28 @@ export class BlackJack {
 		}
 	}
 
-	/** 山札から 1 枚引きます。 */
+	/** コンピューターが賭けて 2 枚ずつ受け取り、その後で、見えているカードを数えます。 */
+	private dealCpus(): void {
+		for (const seat of this.cpuSeats) seat.bet(this.rules.countingEnabled ? this.decisionCount : 0, () => this.tryDraw());
+		const hands = [...this.hands, ...this.cpuSeats.flatMap((seat) => seat.hands)];
+		for (const card of [this.dealer[0], ...hands.flatMap((hand) => hand.cards)]) this.count(card);
+	}
+
+	/** 山札から 1 枚引きます。尽きていれば undefined を返します。 */
+	private tryDraw(): Card | undefined {
+		return this.drawn < this.deck.length ? this.deck[this.drawn++] : undefined;
+	}
+
+	/** 山札から 1 枚引きます。尽きていれば断ります。 */
 	private draw(): Card {
-		if (this.drawn >= this.deck.length) throw new RuleError('deck exhausted');
-		return this.deck[this.drawn++];
+		const card = this.tryDraw();
+		if (!card) throw new RuleError('deck exhausted');
+		return card;
+	}
+
+	/** 見えたカードを数えます。 */
+	private count(card: Card): void {
+		if (this.rules.countingEnabled) this.runningCount += countingValue(card, this.rules.countingSystem);
 	}
 
 	/** 棋譜に 1 行足します。 */
@@ -369,8 +448,12 @@ export class BlackJack {
 
 	/** インシュランスの後、アーリーサレンダーか操作に進みます。 */
 	private afterInsurance(): void {
-		if (this.rules.surrenderRule === SurrenderRule.early) this.phase = Phase.earlySurrender;
-		else this.startAction();
+		if (this.rules.surrenderRule === SurrenderRule.early) {
+			this.phase = Phase.earlySurrender;
+			for (const seat of this.cpuSeats) seat.surrenderEarly(this.cpuTable);
+		} else {
+			this.startAction();
+		}
 	}
 
 	/** 次の手札のアーリーサレンダーに進みます。残っていなければ操作に進みます。 */
@@ -398,14 +481,17 @@ export class BlackJack {
 		this.log(0, 'surrender', detail);
 	}
 
-	/** 次の手札に進みます。残っていなければ、ディーラーが引いて精算します。 */
+	/** 次の手札に進みます。残っていなければ、コンピューターとディーラーが引いて精算します。 */
 	private advance(): void {
 		const next = this.hands.findIndex((hand) => !hand.isFinished);
 		if (next >= 0) {
 			this.currentHandIdx = next;
 			return;
 		}
-		if (this.hands.some((hand) => !hand.busted && !hand.surrendered)) this.playDealer();
+		for (const seat of this.cpuSeats) seat.play(this.cpuTable);
+		this.count(this.dealer[1]);
+		const hands = [...this.hands, ...this.cpuSeats.flatMap((seat) => seat.hands)];
+		if (hands.some((hand) => !hand.busted && !hand.surrendered)) this.playDealer();
 		this.finish();
 	}
 
@@ -420,6 +506,7 @@ export class BlackJack {
 		while (this.dealerMustHit && this.drawn < this.deck.length) {
 			const card = this.draw();
 			this.dealer.push(card);
+			this.count(card);
 			this.log(-1, 'dealerhit', 'dealerHit', { cards: [card] });
 		}
 		this.log(-1, 'dealerstand', 'dealerStand');
@@ -438,21 +525,23 @@ export class BlackJack {
 
 	/** 精算してラウンドを終えます。 */
 	private finish(): void {
-		if (isBlackJack(this.dealer)) this.chips += this.insuranceBet * 3;
-		for (const hand of this.hands) this.settle(hand);
+		for (const player of [this, ...this.cpuSeats]) {
+			if (isBlackJack(this.dealer)) player.chips += player.insuranceBet * 3;
+			for (const hand of player.hands) player.chips += this.settle(hand);
+		}
 		this.phase = Phase.end;
 		this.log(-1, 'result', { 1: 'resultWin', 0: 'resultDraw', '-1': 'resultLose' }[this.roundResult]);
 	}
 
-	/** 手札 1 つを精算します。賭け金は先に引いてあります。 */
-	private settle(hand: Hand): void {
+	/** 手札 1 つの勝敗を決め、受け取るチップを返します。賭け金は先に引いてあり、サレンダーの半額は返してあります。 */
+	private settle(hand: Hand): number {
 		if (hand.surrendered) {
 			hand.result = -1;
 			hand.netChange = -hand.bet / 2;
-			return;
+			return 0;
 		}
 		hand.result = this.judge(hand);
 		hand.netChange = hand.result * hand.bet * (hand.result === 1 && hand.isNatural ? 1.5 : 1);
-		if (hand.result !== -1) this.chips += hand.bet + hand.netChange;
+		return hand.bet + hand.netChange;
 	}
 }

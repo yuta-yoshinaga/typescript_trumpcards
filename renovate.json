@@ -37,6 +37,18 @@
       "automerge": true
     },
     {
+      "description": "Screen libraries follow the go_trumpcards frontend versions, so a person must check these updates",
+      "matchDepNames": [
+        "react", "react-dom", "@types/react", "@types/react-dom", "react-i18next", "i18next",
+        "i18next-browser-languagedetector", "react-markdown", "remark-gfm", "mermaid", "framer-motion",
+        "howler", "@types/howler", "@tanstack/react-query", "vite", "@vitejs/plugin-react",
+        "tailwindcss", "@tailwindcss/vite"
+      ],
+      "groupName": "screen libraries",
+      "groupSlug": "screen-libraries",
+      "automerge": false
+    },
+    {
       "description": "TypeDoc does not support TypeScript 7 yet",
       "matchManagers": [
         "npm"

@@ -1,6 +1,7 @@
 import { type Card, newDeck } from './card.js';
 import { CountingSystem, countingValue, isBalanced } from './counting.js';
 import { CpuSeat, type CpuTable } from './cpu.js';
+import { ActionLog, RuleError, type LogEntry } from './game.js';
 import { BUST_OVER, Hand, isBlackJack, isSoft, type Result, scoreOf } from './hand.js';
 import { perfectPairs, twentyOnePlus3 } from './side-bets.js';
 import { Advice } from './strategy.js';
@@ -120,25 +121,6 @@ const INSURANCE_COUNT = 3;
 /** 選べる deckPenetration */
 const PENETRATIONS = [50, 75];
 
-/** ルール上できない操作です。操作前の状態は変わりません。message は go_trumpcards と同じ文です。 */
-export class RuleError extends Error {}
-
-/** 棋譜の 1 行です。playerIdx の -1 はディーラーと進行を表します。 */
-export type LogEntry = {
-	/** ラウンド内の操作番号 */
-	turnNumber: number;
-	/** 操作した席。-1 はディーラーまたは進行 */
-	playerIdx: number;
-	/** 操作の分類 */
-	actionType: string;
-	/** 表示・翻訳用の操作コード */
-	detailCode: string;
-	/** 操作に付随する値 */
-	detailParams?: Record<string, string>;
-	/** 操作で引いたカード */
-	cards?: Card[];
-};
-
 /** 値が 0 から max までの整数でなければ断ります。 */
 function checkRange(name: string, value: number, max: number): void {
 	if (!Number.isInteger(value) || value < 0 || value > max) throw new RuleError(`${name} must be 0-${max}, got ${value}`);
@@ -186,7 +168,7 @@ export class BlackJack {
 	/** 山札を作ってから見えたカードのカウント */
 	runningCount = 0;
 	/** このラウンドの棋譜 */
-	actionLog: LogEntry[] = [];
+	actionLog = new ActionLog();
 	/** 新しい山札を作る関数 */
 	private readonly newDeck: (deckCount: number, withTens?: boolean) => Card[];
 	/** 山札 */
@@ -215,7 +197,7 @@ export class BlackJack {
 		this.perfectPairsBet = 0;
 		this.twentyOnePlus3Bet = 0;
 		this.sideBetResults = [];
-		this.actionLog = [];
+		this.actionLog = new ActionLog();
 		if (this.chips < MIN_BET) this.chips = DEFAULT_CHIPS;
 		if (this.cpuSeats.length !== this.rules.cpuPlayerCount) {
 			this.cpuSeats = Array.from({ length: this.rules.cpuPlayerCount }, () => new CpuSeat());
@@ -509,7 +491,7 @@ export class BlackJack {
 
 	/** 完全な詳細コードで棋譜に 1 行足します。 */
 	private logDetail(playerIdx: number, actionType: string, detailCode: string, extra: Pick<LogEntry, 'detailParams' | 'cards'> = {}): void {
-		this.actionLog.push({ turnNumber: this.actionLog.length + 1, playerIdx, actionType, detailCode, ...extra });
+		this.actionLog.add(playerIdx, actionType, detailCode, extra);
 	}
 
 	/** インシュランスの後、アーリーサレンダーか操作に進みます。 */

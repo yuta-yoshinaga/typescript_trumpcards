@@ -4,8 +4,10 @@
   "entryPoints": [
     "../engine/blackjack.ts",
     "../engine/card.ts",
+    "../engine/casino-war.ts",
     "../engine/counting.ts",
     "../engine/cpu.ts",
+    "../engine/game.ts",
     "../engine/hand.ts",
     "../engine/index.ts",
     "../engine/side-bets.ts",

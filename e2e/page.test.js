@@ -236,3 +236,63 @@ for (const [game, name, heading] of [['spanish21', names[1], 'スパニッシュ
     await page.getByRole('dialog').getByRole('heading', { name: heading }).first().waitFor();
   });
 }
+
+const chipsOfWar = (chips) => page.getByText(`チップ: ${chips}`, { exact: true }).first().waitFor();
+
+test('Casino War: a win, the next round with the same bet, and the history of both', async () => {
+  await open(0.02, '#/casinowar');
+  assert.deepEqual(await currentGame(), ['カジノウォー']);
+  await button('ベット').click();
+  await waitForCards(['d11', 's03']);
+  await page.getByText('プレイヤーの勝ち！', { exact: true }).first().waitFor();
+  await chipsOfWar(1100);
+  assert.match(await page.getByTestId('net-change').textContent(), /\+100$/);
+  assert.equal(await page.getByTestId('cw-history-pip').count(), 1);
+  // The reset and the bet follow each other at once here; the page must still see the round end.
+  await page.getByTestId('cw-rebet-button').click();
+  await chipsOfWar(1200);
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="cw-history-pip"]').length === 2);
+  await button('次のゲーム').click();
+  await waitForCards([]);
+  await chipsOfWar(1200);
+});
+
+test('Casino War: a tie offers a hint, and a war shows the burnt cards and pays', async () => {
+  await open(0.35, '#/casinowar');
+  await page.getByText('設定', { exact: true }).first().click();
+  await page.getByRole('checkbox').first().check();
+  await button('ベット').click();
+  await waitForCards(['d01', 's01']);
+  assert.match(await page.getByTestId('hint-tooltip').textContent(), /ウォー推奨/);
+  await button('ウォー').click();
+  await waitForCards(['d01', 's01', 'c10', 'h06', 's02', 'd10', 'c07']);
+  await page.getByText('ウォーに勝ちました！', { exact: true }).first().waitFor();
+  await chipsOfWar(1100);
+  await button('棋譜を見る').click();
+  await page.getByText('ウォーベット=100', { exact: false }).first().waitFor();
+});
+
+test('Casino War: a surrender costs half of the bet, and a loss all of it', async () => {
+  await open(0.35, '#/casinowar');
+  await button('ベット').click();
+  await button('サレンダー').click();
+  await page.getByText('サレンダーしました。', { exact: true }).first().waitFor();
+  await chipsOfWar(950);
+  await page.evaluate(() => { Math.random = () => 0; });
+  await button('次のゲーム').click();
+  await button('ベット').click();
+  await waitForCards(['s02', 's03']);
+  await page.getByText('プレイヤーの負け', { exact: true }).first().waitFor();
+  await chipsOfWar(850);
+});
+
+test('Casino War has its own manual, and fits a phone', async () => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await open(0.35, '#/casinowar');
+  await button('ベット').click();
+  const { y, height } = await button('サレンダー').boundingBox();
+  assert.ok(y >= 0 && y + height <= 780, 'the buttons must be on the screen');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await button('マニュアル').click();
+  await page.getByRole('dialog').getByRole('heading', { name: /カジノウォー/ }).first().waitFor();
+});

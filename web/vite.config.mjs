@@ -10,6 +10,7 @@ const replacements = [
 ];
 const seen = new Map();
 const swaps = new Set();
+const swapNames = ['gameExec', 'gameApi', 'useGameHint'];
 
 function replaceRequired(code, file, pattern, replacement) {
   const matches = code.match(pattern)?.length ?? 0;
@@ -30,13 +31,12 @@ export default {
       enforce: 'pre',
       resolveId(source, importer) {
         if (!importer?.startsWith(path.join(here, 'go') + path.sep)) return null;
-        if (/\/gameExec$/.test(source)) {
-          swaps.add('gameExec');
-          return path.join(here, 'gameExec.ts');
-        }
-        if (/\/api\/gameApi$/.test(source)) {
-          swaps.add('gameApi');
-          return path.join(here, 'gameApi.ts');
+        for (const name of swapNames) {
+          const pattern = name === 'gameApi' ? /\/api\/gameApi$/ : new RegExp(`/${name}$`);
+          if (pattern.test(source)) {
+            swaps.add(name);
+            return path.join(here, `${name}.ts`);
+          }
         }
         return null;
       },
@@ -55,7 +55,7 @@ export default {
       },
       buildEnd(error) {
         if (error) return;
-        const missingSwaps = ['gameExec', 'gameApi'].filter((name) => !swaps.has(name));
+        const missingSwaps = swapNames.filter((name) => !swaps.has(name));
         const missingPaths = replacements.filter(([file, pattern]) => (seen.get(file + pattern.source) ?? 0) === 0);
         if (missingSwaps.length || missingPaths.length) {
           this.error(`Required Vite replacements did not match: ${[...missingSwaps, ...missingPaths.map(([file]) => file)].join(', ')}`);

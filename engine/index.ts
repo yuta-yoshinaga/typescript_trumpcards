@@ -4,7 +4,6 @@ import {
 	DEFAULT_CHIPS,
 	DEFAULT_RULES,
 	Phase,
-	RuleError,
 	type SideBetResult,
 	SurrenderRule,
 	type TableRules,
@@ -12,7 +11,11 @@ import {
 import type { Card } from './card.js';
 import type { CpuSeat } from './cpu.js';
 import { type Hand, isBlackJack, type Result, scoreOf } from './hand.js';
+import { refusalOf, type ActionLogResponse } from './game.js';
 import type { VariantName } from './variants.js';
+
+export { CasinoWarGame, type CasinoWarCommand, type CasinoWarResponse } from './casino-war.js';
+export type { ActionLogResponse };
 
 /** API で使うカード型を公開します。 */
 export type { Card };
@@ -119,12 +122,6 @@ export type BlackJackResponse = {
 	bonuses?: string[];
 } & TableRules;
 
-/** 棋譜の応答です。ラウンドが終わるまでは空です。 */
-export type ActionLogResponse = {
-	/** 終了したラウンドの操作履歴 */
-	entries: BlackJack['actionLog'];
-};
-
 /** ラウンドの結果ごとの文と翻訳キーです。 */
 const resultMessages = {
 	1: { message: 'You are the winner.', messageCode: 'blackjack.result.win' },
@@ -222,15 +219,9 @@ export class BlackJackGame {
 	exec(request: { command: Command } & CommandOptions): BlackJackResponse;
 	/** コマンドを実行します。返す値を書き換えても、ゲームには影響しません。 */
 	exec({ command, ...options }: { command: Command | 'log' } & CommandOptions): ActionLogResponse | BlackJackResponse {
-		if (command === 'log') return structuredClone({ entries: this.game.phase === Phase.end ? this.game.actionLog : [] });
+		if (command === 'log') return structuredClone({ entries: this.game.phase === Phase.end ? this.game.actionLog.entries : [] });
 		if (!Object.hasOwn(actions, command)) throw new Error(`Unknown command: ${command}`);
-		let refusal: string | undefined;
-		try {
-			actions[command](this.game, options);
-		} catch (error) {
-			if (!(error instanceof RuleError)) throw error;
-			refusal = error.message;
-		}
+		const refusal = refusalOf(() => actions[command](this.game, options));
 		return structuredClone(this.respond(refusal));
 	}
 

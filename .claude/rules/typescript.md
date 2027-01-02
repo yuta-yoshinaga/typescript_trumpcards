@@ -3,8 +3,8 @@ globs: ["engine/**/*.ts", "test/**/*.js", "web/*.ts", "web/*.tsx"]
 ---
 # TypeScript and tests
 
-- `engine/` contains the Blackjack, Spanish 21, and Double Exposure rules as ES modules. New files use LF. `dst/` is ignored build output and must not be committed; tests compile engine modules first.
-- The page lives in `web/`; choose a game with `#/`, `#/spanish21`, or `#/doubleexposure`. Differing rules are settings in `engine/variants.ts`. `web/go/` is copied from go_trumpcards at a pinned commit; do not edit it by hand.
+- `engine/` contains Blackjack, Spanish 21, Double Exposure, and Casino War rules as ES modules; Casino War is in `engine/casino-war.ts`. New files use LF. `dst/` is ignored build output and must not be committed; tests compile engine modules first.
+- The page lives in `web/`; choose a game with `#/`, `#/spanish21`, `#/doubleexposure`, or `#/casinowar`. Differing Blackjack rules are settings in `engine/variants.ts`. `web/go/` is copied from go_trumpcards at a pinned commit; do not edit it by hand.
 - `web/tsconfig.json` checks only `contract.ts`.
 - Document `engine/` with Japanese TSDoc; missing documentation makes `npm run docs` fail.
 - Tests use `node:test` under `test/`; avoid shuffle-dependent assertions and set hands directly. E2e fixes `Math.random` to choose the deck.

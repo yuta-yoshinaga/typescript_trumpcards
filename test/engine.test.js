@@ -2,8 +2,6 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const { BlackJackGame } = require('../dst/engine/index.js');
 const { basicStrategy } = require('../dst/engine/strategy.js');
 const { perfectPairs, twentyOnePlus3 } = require('../dst/engine/side-bets.js');
@@ -11,56 +9,24 @@ const { newDeck } = require('../dst/engine/card.js');
 const { Hand } = require('../dst/engine/hand.js');
 const { countingValue, isBalanced } = require('../dst/engine/counting.js');
 const { CpuSeat, countingBet } = require('../dst/engine/cpu.js');
+const { asSent, cards, readRecording, replay, stackedDecks } = require('./replay.js');
 
 // What go_trumpcards 033453975 answers to the same deck and commands.
-// GO_RECORDINGS names a folder with larger recordings to replay instead.
-const recordings = ['blackjack', 'spanish21', 'doubleexposure'].map((variant) => {
-  const file = path.join(process.env.GO_RECORDINGS || path.join(__dirname, 'fixtures'), `go-${variant}.json`);
-  return { variant, ...JSON.parse(fs.readFileSync(file, 'utf8')) };
-});
+const recordings = ['blackjack', 'spanish21', 'doubleexposure'].map((variant) => ({ variant, ...readRecording(variant) }));
 const { strategy } = recordings[0];
-
-const suits = { s: 'SPADE', c: 'CLOVER', h: 'HEART', d: 'DIAMOND' };
-const cards = (names) => names.map((name) => ({ design: suits[name[0]], value: Number(name.slice(1)) }));
-
-/** The cards of a recorded deck, two letters each, such as "s1" and "hK". */
-const deckOf = (text) => text.match(/../g).map(([suit, value]) => ({ design: suits[suit], value: ' A23456789TJQK'.indexOf(value) }));
 
 /** A game whose new decks are `decks` in turn, the last one again and again. Deal order: player, dealer, player, dealer. */
 function play(decks, options = {}) {
-  const made = [];
-  const newDeck = (count) => {
-    made.push(count);
-    return structuredClone(decks[Math.min(made.length, decks.length) - 1]);
-  };
-  const game = new BlackJackGame({ ...options, newDeck });
-  // Go sends its answer as JSON, so compare what would be sent.
-  const exec = (command, amount, more) => JSON.parse(JSON.stringify(game.exec({ command, amount, ...more })));
+  const { made, newDeck: stacked } = stackedDecks(decks);
+  const game = new BlackJackGame({ ...options, newDeck: stacked });
+  const exec = (command, amount, more) => asSent(game.exec({ command, amount, ...more }));
   return { game, made, exec };
 }
 const start = (names, chips = 1000) => play([cards(names)], { chips });
 
-for (const { variant, base, games } of recordings) {
-  test(`the recording of ${variant} holds games`, () => assert.ok(games.length >= 40));
-
-  games.forEach(({ decks, deckCount, chips, steps }, index) => {
-    test(`${variant} game ${index} answers as Go does`, () => {
-      const { exec, made } = play(decks.map(deckOf), { chips, deckCount, variant });
-      let expected = base;
-      steps.forEach(({ command, amount, options, out }, at) => {
-        const step = `step ${at}: ${command} ${amount ?? ''} ${JSON.stringify(options ?? {})}`;
-        const answer = exec(command, amount, options);
-        if (command === 'log') {
-          assert.deepEqual(answer, out, step);
-          return;
-        }
-        // A step holds only what changed; null marks a field that is gone.
-        expected = Object.fromEntries(Object.entries({ ...expected, ...out }).filter(([, value]) => value !== null));
-        assert.deepEqual(answer, expected, step);
-      });
-      assert.equal(made.length, decks.length);
-    });
-  });
+for (const { variant, ...recording } of recordings) {
+  test(`the recording of ${variant} holds games`, () => assert.ok(recording.games.length >= 40));
+  replay(variant, recording, (options) => new BlackJackGame({ ...options, variant }));
 }
 
 // Each row of hints is one hand of two cards, against every two cards of the dealer: 1 1, 1 2, ... 10 10.

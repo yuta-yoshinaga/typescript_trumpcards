@@ -1,3 +1,5 @@
 # Leave agent tools and copied libraries out of the language statistics of GitHub.
 .agents/** linguist-vendored
 .claude/** linguist-vendored
+# Files copied from go_trumpcards must keep their exact bytes.
+web/go/** -text linguist-vendored

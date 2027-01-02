@@ -1,0 +1,727 @@
+@import "tailwindcss";
+
+/* Shared source for the muted text color on opaque surfaces and outside felt. */
+:root {
+  --ds-text-muted-surface: #8b9aaf;
+}
+
+@theme {
+  --color-game-status-active: var(--color-ds-success);
+  --color-game-status-waiting: var(--color-ds-warning);
+  --color-game-status-out: var(--color-ds-error);
+  --color-game-text-muted: #f0f0f0;
+  --color-game-text-highlight: #ccffcc;
+  --color-game-text-strong: #222222;
+  --color-board-cell-empty-text: #e0e0e0;
+  --color-daifugo-revolution: #d9534f;
+  --color-daifugo-suit-lock: #5bc0de;
+  --color-daifugo-sequence: #9b59b6;
+  --color-daifugo-nine-reverse: #e67e22;
+  --color-daifugo-number-lock: #1abc9c;
+  --color-game-card-selected: #3b82f6;
+  /* Semantic UI colors */
+  --color-game-cpu-label: #fef08a;
+  --color-game-cpu-label-light: #fef9c3;
+  --color-game-hint-bg: rgba(253, 224, 71, 0.9);
+  --color-game-hint-text: #1c1917;
+  --color-game-insurance: #fde047;
+  --color-game-sideBet-win-bg: rgba(250, 204, 21, 0.9);
+  --color-game-sideBet-lose-bg: rgba(107, 114, 128, 0.7);
+  /* Glassmorphism */
+  --color-glass-bg: rgba(255, 255, 255, 0.06);
+  --color-glass-bg-dark: rgba(31, 41, 55, 0.8);
+  --color-glass-border: rgba(255, 255, 255, 0.08);
+  /* Game background colors */
+  --color-game-bg-green: #1a5c1a;
+  --color-game-bg-green-dark: #163e16;
+  --color-game-bg-green-bright: #006a00;
+  --color-game-bg-green-bright-dark: #005a00;
+  --color-game-bg-green-poker: #196919;
+  --color-game-bg-green-poker-dark: #155715;
+  --color-game-bg-casino: #0d5016;
+  --color-game-bg-casino-dark: #0a3a10;
+  --color-game-bg-blue: #1a2c5c;
+  --color-game-bg-blue-dark: #101c3a;
+  --color-game-bg-revolution: #5a1717;
+  --color-game-bg-revolution-dark: #3c0f0f;
+  /* Sheepshead — Bavarian farmhouse brown, distinct from the casino greens/blues. */
+  --color-game-bg-sheepshead: #4a3b22;
+  --color-game-bg-sheepshead-dark: #322715;
+  /* Doppelkopf — deep Bavarian wine-burgundy, distinct from the browns/greens/blues. */
+  --color-game-bg-doppelkopf: #5a2433;
+  --color-game-bg-doppelkopf-dark: #3c1722;
+  /* Mus — Basque ikurriña red-on-green, distinct from the other table felts. */
+  --color-game-bg-mus: #1f5c33;
+  --color-game-bg-mus-dark: #143d22;
+  /* Tute — Spanish flamenco red-ochre, distinct from the other table felts. */
+  --color-game-bg-tute: #7a2e1e;
+  --color-game-bg-tute-dark: #521e13;
+  /* Sueca — Portuguese/Brazilian deep emerald with a gold lean, distinct from Mus's green. */
+  --color-game-bg-sueca: #0e674c;
+  --color-game-bg-sueca-dark: #0a4733;
+  /* Klaverjas — Dutch burnt-orange (Oranje), distinct from every felt and red game. */
+  --color-game-bg-klaverjas: #914418;
+  --color-game-bg-klaverjas-dark: #7a3813;
+  /* Manille — French/Belgian royal bleu (brighter & cooler than BLUE's navy). */
+  --color-game-bg-manille: #2451a8;
+  --color-game-bg-manille-dark: #18356f;
+  /* Mariáš — Czech/Slovak Bohemian-garnet crimson, distinct from Tute's brown-red and Klaverjas's orange. */
+  --color-game-bg-marias: #8c1c3a;
+  --color-game-bg-marias-dark: #5e1226;
+  /* King — regal indigo-blue felt, distinct from Tysiąc's plum and Mariáš's garnet crimson. */
+  --color-game-bg-king: #1f2f6e;
+  --color-game-bg-king-dark: #131e48;
+  /* Tysiąc (Thousand) — Polish amaranth-plum, distinct from Mariáš's garnet crimson and every other felt. */
+  --color-game-bg-tysiac: #6e1f4a;
+  --color-game-bg-tysiac-dark: #481231;
+  /* Calabresella (Terziglio) — Calabrian warm terracotta-brown felt, distinct from Tysiąc's plum and every other game. */
+  --color-game-bg-calabresella: #7a3b1e;
+  --color-game-bg-calabresella-dark: #4f2513;
+  /* Ombre (Hombre) — Spanish-court vivid crimson felt, distinct from Mariáš's garnet, Loo/Trente's wine, and Calabresella's terracotta. */
+  --color-game-bg-ombre: #a11d29;
+  --color-game-bg-ombre-dark: #6b111a;
+  /* Ulti (Ultimó) — Hungarian Tokaji-gold amber felt, a warm golden tone distinct from Cuarenta's olive-gold, Calabresella's terracotta, and Ombre's crimson. */
+  --color-game-bg-ulti: #78530c;
+  --color-game-bg-ulti-dark: #664709;
+  /* Watten (ヴァッテン) — Alpine/Bavarian glacier blue felt, cooler and brighter than Jass's navy blue and distinct from every other game. */
+  --color-game-bg-watten: #1c5b8c;
+  --color-game-bg-watten-dark: #113a5a;
+  /* Cinch (Double Pedro) — American saloon deep bronze-olive felt, distinct from Calabresella's terracotta and All Fours' teal. */
+  --color-game-bg-cinch: #5c5218;
+  --color-game-bg-cinch-dark: #3a340f;
+  /* Loo (Lanterloo) — English Regency gaming-house deep wine/burgundy, distinct from Cinch's bronze-olive and every other game. */
+  --color-game-bg-loo: #6b1f2e;
+  --color-game-bg-loo-dark: #431218;
+  /* Basra (Bastra) — Levantine/Nile deep indigo-teal, distinct from Loo's wine and Sedma's pine. */
+  --color-game-bg-basra: #134a54;
+  --color-game-bg-basra-dark: #0b2f36;
+  /* Tablanet (Tablić) — Balkan twilight violet-indigo, distinct from Basra's teal and Loo's wine. */
+  --color-game-bg-tablanet: #3b2d5c;
+  --color-game-bg-tablanet-dark: #241a3a;
+  /* Trente et Quarante (Rouge et Noir) — Monte-Carlo crimson-on-charcoal, evoking the red/black felt. */
+  --color-game-bg-trenteetquarante: #6e1420;
+  --color-game-bg-trenteetquarante-dark: #400b13;
+  /* Sedma — Czech/Slovak deep teal-pine, distinct from Sueca's lighter felt-green and every other game. */
+  --color-game-bg-sedma: #0d5c5c;
+  --color-game-bg-sedma-dark: #093e3e;
+  /* Prší — Czech tricolour deep cobalt-blue felt, distinct from BLUE's navy and Manille's royal blue (Bohemian pub card game). */
+  --color-game-bg-prsi: #1b3a8c;
+  --color-game-bg-prsi-dark: #122759;
+  /* Solo Whist — British racing-green felt with a club-room navy undertone, distinct from every other felt. */
+  --color-game-bg-solowhist: #1f4d3a;
+  --color-game-bg-solowhist-dark: #143324;
+  /* Catch the Ten (Scotch Whist) — Scottish slate-teal felt, distinct from Solo Whist's green and Sedma's deeper teal. */
+  --color-game-bg-catchten: #2a5d6e;
+  --color-game-bg-catchten-dark: #1a3d49;
+  /* Auction Forty-Fives — Irish/Canadian deep shamrock-on-amber, a warm bronze-gold felt distinct from Solo Whist's cool green and Spoil Five's vivid emerald. */
+  --color-game-bg-fortyfives: #7c5114;
+  --color-game-bg-fortyfives-dark: #5c3a0d;
+  /* Knockout Whist — British pub-quiz royal-purple, distinct from every other felt (survival/elimination drama). */
+  --color-game-bg-knockoutwhist: #4a1d6e;
+  --color-game-bg-knockoutwhist-dark: #2f1247;
+  /* Spoil Five (Maw) — Irish shamrock vivid emerald-green, distinct from Solo Whist's muted forest felt and Préférence's teal. */
+  --color-game-bg-spoilfive: #0b6838;
+  --color-game-bg-spoilfive-dark: #064523;
+  /* Nap (Napoleon) — British gambling-parlour deep wine/burgundy, distinct from Solo Whist's green and every other felt. */
+  --color-game-bg-nap: #6e1f2e;
+  --color-game-bg-nap-dark: #47131e;
+  /* Préférence — imperial-Russian petrol/teal felt with a gilt undertone, distinct from every other felt (Austro-Russian salon game). */
+  --color-game-bg-aluette: #2d3f52;
+  --color-game-bg-aluette-dark: #1a2733;
+  --color-game-bg-minchiate: #2f4536;
+  --color-game-bg-minchiate-dark: #1b2a20;
+  --color-game-bg-tarocchini: #4a3520;
+  --color-game-bg-tarocchini-dark: #2c1f13;
+  --color-game-bg-ganjifa: #3b2352;
+  --color-game-bg-ganjifa-dark: #241433;
+  /* Vira: スウェーデンの旗の青系。既存のどの game-bg とも重複しない値。 */
+  --color-game-bg-vira: #1b3a63;
+  --color-game-bg-vira-dark: #10233c;
+  --color-game-bg-preference: #14474a;
+  --color-game-bg-preference-dark: #0c2e30;
+  /* Twenty-Nine (29) — Indian/Bangladeshi marigold-saffron deepening to terracotta, a warm spice-orange felt distinct from Forty-Fives' bronze-gold and Nap's wine. */
+  --color-game-bg-twentynine: #864b15;
+  --color-game-bg-twentynine-dark: #7a4212;
+  /* Court Piece (Rang) — a regal South-Asian indigo-violet "royal court" felt, distinct from Twenty-Nine's spice-orange and Preference's teal. */
+  --color-game-bg-courtpiece: #4b3f72;
+  --color-game-bg-courtpiece-dark: #2e2649;
+  /* Bezique — a deep romantic wine-burgundy felt evoking the classic ♠Q+♦J pairing, distinct from Court Piece's royal indigo. */
+  --color-game-bg-bezique: #5c1f33;
+  --color-game-bg-bezique-dark: #3a1320;
+  /* Écarté — a refined French café-green felt, distinct from Bezique's wine-burgundy and Court Piece's royal indigo. */
+  --color-game-bg-ecarte: #1f4d3a;
+  --color-game-bg-ecarte-dark: #133023;
+  /* Three Card Brag — a smoky slate-teal betting-parlour felt, distinct from Écarté's café-green and the poker greens. */
+  --color-game-bg-threecardbrag: #1c4a4d;
+  --color-game-bg-threecardbrag-dark: #112e30;
+  /* Teen Patti — a warm Indian saffron-spiced maroon felt, distinct from Three Card Brag's slate-teal. */
+  --color-game-bg-teenpatti: #5a2333;
+  --color-game-bg-teenpatti-dark: #3a141f;
+  /* Spoons — a lively party-table indigo-violet, distinct from the casino felts; evokes the fast hand-grab energy. */
+  --color-game-bg-spoons: #3a2e63;
+  --color-game-bg-spoons-dark: #241b40;
+  /* Kemps — a cooperative teal-green table evoking secret-signal teamwork, distinct from the casino felts. */
+  --color-game-bg-kemps: #1f4d4a;
+  --color-game-bg-kemps-dark: #133331;
+  /* Cuckoo — a warm earthy ranter-go-round amber-brown, evoking the candlelit fireside survival game, distinct from the casino felts. */
+  --color-game-bg-cuckoo: #5a3a1f;
+  --color-game-bg-cuckoo-dark: #3a2413;
+  /* Pişti — a deep Anatolian terracotta-red felt evoking the Turkish coffeehouse fishing game, distinct from the casino greens. */
+  --color-game-bg-pishti: #6b2f2a;
+  --color-game-bg-pishti-dark: #461d1a;
+  /* Cuarenta — a warm Andean ochre-gold felt evoking the Ecuadorian national capture game, distinct from the casino greens. */
+  --color-game-bg-cuarenta: #6b5320;
+  --color-game-bg-cuarenta-dark: #463614;
+  /* Faro — a deep saloon-burgundy felt evoking the 19th-century American banking game, distinct from the casino greens. */
+  --color-game-bg-faro: #5e1f33;
+  --color-game-bg-faro-dark: #3e1322;
+  /* All Fours — a muted slate-teal felt evoking the old English pub trick-taker, distinct from the casino greens. */
+  --color-game-bg-allfours: #1f4a4a;
+  --color-game-bg-allfours-dark: #143131;
+  /* Ninety-Nine — a deep teal-indigo felt evoking the bury-3 bidding trick-taker, distinct from BLUE's navy and Catch-the-Ten's slate-teal. */
+  --color-game-bg-ninetynine: #234e6e;
+  --color-game-bg-ninetynine-dark: #163349;
+  /* Guts — a bold saloon ember-rust felt evoking the nerve/guts gamble, distinct from Faro's wine and Twenty-Nine's spice-orange. */
+  --color-game-bg-guts: #8a3b1a;
+  --color-game-bg-guts-dark: #562310;
+  /* Anaconda (Pass the Trash) — a murky jungle moss-green felt evoking the serpent's swamp camouflage, distinct from Primero's emerald and Michigan's racing-green. */
+  --color-game-bg-anaconda: #3a5a1e;
+  --color-game-bg-anaconda-dark: #243c11;
+  /* Bouillotte — a candle-lit royal aubergine-plum felt evoking the 18th-century French salon gamble, distinct from Guts's ember-rust and Faro's wine. */
+  --color-game-bg-bouillotte: #4a2151;
+  --color-game-bg-bouillotte-dark: #2c1230;
+  /* Primero — a rich Renaissance emerald-forest felt evoking the 16th-century Tudor-court gamble, distinct from Bouillotte's aubergine and the standard table green. */
+  --color-game-bg-primero: #14654a;
+  --color-game-bg-primero-dark: #0a3628;
+  /* Michigan (Newmarket) — a crisp racing-green turf evoking the English Newmarket racecourse, distinct from Primero's emerald and the standard table green. */
+  --color-game-bg-michigan: #2d6631;
+  --color-game-bg-michigan-dark: #1a3d1e;
+  /* Carioca — a vivid Rio tropical teal-jade felt evoking the Brazilian/Chilean contract-rummy party game, distinct from Primero's emerald, Michigan's turf-green, and BLUE's navy. */
+  --color-game-bg-carioca: #0b6658;
+  --color-game-bg-carioca-dark: #085247;
+  /* Samba — a carnival magenta/fuchsia evoking the Brazilian samba-parade festivity of this three-deck Canasta variant, distinct from every other game's felt. */
+  --color-game-bg-samba: #a5236e;
+  --color-game-bg-samba-dark: #6e1749;
+  /* Indian Rummy — a warm saffron/marigold orange evoking the Indian 13-card rummy tradition, distinct from Klaverjas's burnt-orange and Twenty-Nine's spice-orange. */
+  --color-game-bg-indianrummy: #8c4712;
+  --color-game-bg-indianrummy-dark: #8a4310;
+  /* Machiavelli — a Renaissance-Florence deep crimson with a gilded undertone, evoking the Italian rummy's Medici-era heritage; distinct from other reds in the palette. */
+  --color-game-bg-machiavelli: #8c1c2b;
+  --color-game-bg-machiavelli-dark: #5e0f1c;
+  /* Panguingue (Pan) — a rich Talavera cobalt-azure evoking the Mexican/Southwest saloon heritage of this multi-deck rummy, distinct from carioca's teal-jade and every other felt. */
+  --color-game-bg-pan: #175d9c;
+  --color-game-bg-pan-dark: #0d3a63;
+  /* Design system colors (from DESIGN.md) */
+  --color-ds-bg: #0f1419;
+  --color-ds-surface: #1a2332;
+  --color-ds-surface-elevated: #212d3f;
+  --color-ds-surface-elevated-hover: #2a3a4f;
+  --color-ds-text-primary: #e8e0d4;
+  --color-ds-text-muted: var(--ds-text-muted-surface);
+  --color-ds-text-on-accent: #1a1a1a;
+  --color-ds-text-on-felt: #dde3ea;
+  --color-ds-warning-on-felt: #f8dcbf;
+  --color-ds-info-on-felt: #d5e3ed;
+  --color-ds-accent-on-felt: #efdfbf;
+  --color-ds-success-on-felt: #c9e8d8;
+  --color-ds-error-text-on-felt: #fbd9d6;
+  --color-hanafuda-label: #765300;
+  --color-ds-text-inverse: #1a1a1a;
+  --color-ds-accent: #d4a853;
+  --color-ds-accent-hover: #e0b86a;
+  --color-ds-success: #4caf7d;
+  --color-ds-success-hover: #3d9a6b;
+  --color-ds-warning: #e8923a;
+  --color-ds-warning-hover: #d4832e;
+  --color-ds-error: #b83a3a;
+  --color-ds-error-text: #f28b82;
+  --color-ds-error-hover: #a03030;
+  --color-ds-info: #5b8fb9;
+  --color-ds-border: rgba(212, 168, 83, 0.15);
+  --color-ds-border-subtle: rgba(139, 154, 175, 0.12);
+  /* Card back: must pop against felt backgrounds */
+  --color-ds-card-back-border: rgba(255, 255, 255, 0.4);
+  --shadow-ds-card-back: 0 1px 4px rgba(0, 0, 0, 0.5);
+  --shadow-ds-accent-glow: 0 0 10px rgba(212, 168, 83, 0.6);
+  /* Poker action button colors (from DESIGN.md game-specific palette) */
+  --color-poker-call: #059669;
+  --color-poker-call-hover: #10b981;
+  --color-poker-raise: #0ea5e9;
+  --color-poker-raise-hover: #38bdf8;
+  --color-poker-allin: #f59e0b;
+  --color-poker-allin-hover: #d97706;
+  --color-poker-fold: #6b7280;
+  --color-poker-fold-hover: #4b5563;
+  /* Typography */
+  --font-display: "Fraunces", "Noto Sans JP", serif;
+  --font-body: "DM Sans", "Noto Sans JP", system-ui, sans-serif;
+}
+
+/* Muted text needs the higher-contrast on-felt color unless an opaque surface
+   establishes its own background. The opaque-surface selector below must stay
+   in sync with the state-text selector above; glass panels remain on-felt. */
+[data-felt] {
+  --color-ds-text-muted: var(--color-ds-text-on-felt);
+  --ds-warning-text: var(--color-ds-warning-on-felt);
+  --ds-info-text: var(--color-ds-info-on-felt);
+  --ds-accent-text: var(--color-ds-accent-on-felt);
+  --ds-success-text: var(--color-ds-success-on-felt);
+  --ds-error-text: var(--color-ds-error-text-on-felt);
+}
+
+/* State text uses a lightness-adjusted version on felt. Keep the semantic
+   tokens themselves unchanged so background utilities retain their colors. */
+[data-felt] .text-ds-warning {
+  color: var(--ds-warning-text);
+}
+[data-felt] .text-ds-info {
+  color: var(--ds-info-text);
+}
+[data-felt] .text-ds-accent {
+  color: var(--ds-accent-text);
+}
+[data-felt] .text-ds-success {
+  color: var(--ds-success-text);
+}
+[data-felt] .text-ds-error-text {
+  color: var(--ds-error-text);
+}
+[data-felt] .hover\:text-ds-warning:hover,
+[data-felt] .hover\:text-ds-warning-hover:hover {
+  color: var(--ds-warning-text);
+}
+[data-felt] .hover\:text-ds-info:hover {
+  color: var(--ds-info-text);
+}
+[data-felt] .hover\:text-ds-accent:hover {
+  color: var(--ds-accent-text);
+}
+[data-felt] .hover\:text-ds-accent-hover:hover {
+  color: var(--ds-accent-text);
+}
+[data-felt] .hover\:text-ds-success:hover {
+  color: var(--ds-success-text);
+}
+[data-felt] .hover\:text-ds-error-text:hover {
+  color: var(--ds-error-text);
+}
+
+/* Keep this state-text surface list in sync with the muted-text surface list below.
+   Restore original state colors over opaque surfaces and bright colored fills,
+   where the light on-felt variants would lose contrast. Opaque surfaces are dark,
+   so other hover text stays on-felt for sufficient contrast. */
+[data-felt] :is(.bg-ds-surface, .bg-ds-surface-elevated, .bg-ds-bg, [data-surface]) {
+  --ds-warning-text: var(--color-ds-warning);
+  --ds-info-text: var(--color-ds-info);
+  --ds-accent-text: var(--color-ds-accent);
+  --ds-success-text: var(--color-ds-success);
+  --ds-error-text: var(--color-ds-error-text);
+}
+
+[data-felt] .bg-white,
+[data-felt] .bg-ds-warning,
+[data-felt] .bg-ds-accent,
+[data-felt] .bg-ds-info,
+[data-felt] .bg-ds-success,
+[data-felt] .bg-ds-error {
+  --ds-warning-text: var(--color-ds-warning);
+  --ds-info-text: var(--color-ds-info);
+  --ds-accent-text: var(--color-ds-accent);
+  --ds-success-text: var(--color-ds-success);
+  --ds-error-text: var(--color-ds-error-text);
+}
+
+[data-felt]
+  :is(.bg-ds-surface, .bg-ds-surface-elevated, .bg-ds-bg, [data-surface])
+  .hover\:text-ds-warning-hover:hover {
+  color: var(--color-ds-warning-hover);
+}
+
+[data-felt] :is(.bg-ds-surface, .bg-ds-surface-elevated, .bg-ds-bg, [data-surface]) .hover\:text-ds-accent-hover:hover {
+  color: var(--color-ds-accent-hover);
+}
+
+[data-felt] :is(.bg-ds-surface, .bg-ds-surface-elevated, .bg-ds-bg, [data-surface]) {
+  --color-ds-text-muted: var(--ds-text-muted-surface);
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background-color: var(--color-ds-bg);
+  color: var(--color-ds-text-primary);
+  font-family: var(--font-body);
+}
+
+#root {
+  height: 100%;
+}
+
+/* Clickable things must look clickable (issue #930).
+   Browsers give `<button>` `cursor: default` and Tailwind's preflight does not
+   override it, so every action button in the app — hit, stand, reset, and every
+   card rendered inside a button — showed an arrow cursor. Measured before fixing:
+   `cursor: default` on buttons across all pages, while `<a>` got `pointer` natively,
+   which is why nav links felt clickable and buttons did not. Pages that had already
+   added `cursor-pointer` by hand (Klondike's cards) are unaffected.
+
+   It MUST live in `@layer base`. Unlayered CSS beats every cascade layer, including
+   Tailwind's `utilities`, so an unlayered version of this rule overrode
+   `cursor-not-allowed` on the soft-disabled cards in PlayerHandSection /
+   MobileHandGrid — those render illegal cards as buttons with `aria-disabled` rather
+   than the native attribute (deliberately, to keep them focusable), so
+   `button:not(:disabled)` still matches them. Verified: with the rule unlayered a
+   `cursor-not-allowed` button computed `pointer`; inside `@layer base` it computes
+   `not-allowed`. The `aria-disabled` exclusion is belt-and-braces on top. */
+@layer base {
+  button:not(:disabled):not([aria-disabled="true"]),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}
+
+/* Prevent iOS Safari auto-zoom on input focus (triggers when font-size < 16px) */
+input,
+select,
+textarea {
+  font-size: 16px;
+}
+
+/* Dark-themed select elements for game UI.
+   min-height enforces the 44px touch target baseline (DESIGN.md, WCAG 2.5.5)
+   so dropdowns line up with btnPrimary/btnSecondary across all 69 games
+   without needing per-component min-h-[44px] classes. */
+select {
+  background-color: var(--color-ds-surface-elevated);
+  color: var(--color-ds-text-primary);
+  border: 1px solid var(--color-ds-border-subtle);
+  min-height: 44px;
+}
+
+select:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--color-ds-bg),
+    0 0 0 4px var(--color-ds-accent);
+}
+
+select:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* Typography: headings use display font (Fraunces) */
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+}
+
+/* Tabular numerals for score/stat displays */
+.tabular-nums {
+  font-feature-settings: "tnum";
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dark-themed number/text inputs for game UI.
+   min-height enforces the 44px touch target baseline (DESIGN.md, WCAG 2.5.5).
+   Components that already pass `min-h-[44px]` (e.g. NavBar mobile search) are
+   unaffected; everything else now meets the threshold without per-component
+   overrides. `input:not([type])` covers bare `<input>` (defaults to text)
+   which the explicit selectors miss. */
+input[type="number"],
+input[type="text"],
+input[type="search"],
+input:not([type]) {
+  background-color: var(--color-ds-surface-elevated);
+  color: var(--color-ds-text-primary);
+  border: 1px solid var(--color-ds-border-subtle);
+  min-height: 44px;
+}
+
+/* Accent color for checkboxes and radios on dark theme */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--color-ds-accent);
+}
+
+input[type="number"]:focus-visible,
+input[type="text"]:focus-visible,
+input[type="search"]:focus-visible,
+input:not([type]):focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--color-ds-bg),
+    0 0 0 4px var(--color-ds-accent);
+}
+
+.glass-panel {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  background: var(--color-glass-bg);
+  border: 1px solid var(--color-glass-border);
+}
+
+.glass-panel--dark {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  background: var(--color-glass-bg-dark);
+  border: 1px solid var(--color-glass-border);
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .glass-panel {
+    background: rgba(0, 0, 0, 0.5);
+  }
+
+  .glass-panel--dark {
+    background: rgba(31, 41, 55, 0.95);
+  }
+}
+
+.footer-hand {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding-bottom: 4px;
+}
+
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  10%,
+  30%,
+  50%,
+  70%,
+  90% {
+    transform: translateX(-4px);
+  }
+  20%,
+  40%,
+  60%,
+  80% {
+    transform: translateX(4px);
+  }
+}
+.animate-shake {
+  animation: shake 0.5s ease-in-out;
+}
+
+@keyframes flipIn {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+.animate-flipIn {
+  animation: flipIn 0.3s ease-out;
+}
+
+/* Brief "lock-in" pulse used when a Video Poker card is held. The scale dip
+   gives the card a tactile "click" the moment the HOLD ring appears.
+   Uses standalone `scale` (not transform: scale()) so the animation is additive:
+   Tailwind's -translate-y-2 transition still slides the card up smoothly while
+   this keyframe only controls the scale dip. */
+@keyframes card-lock {
+  0%,
+  100% {
+    scale: 1;
+  }
+  35% {
+    scale: 0.94;
+  }
+}
+.animate-card-lock {
+  animation: card-lock 0.18s ease-out;
+}
+
+@keyframes sweat-drop {
+  0% {
+    opacity: 0.6;
+    transform: translateY(-2px);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(2px);
+  }
+  100% {
+    opacity: 0.6;
+    transform: translateY(-2px);
+  }
+}
+.animate-sweat-drop {
+  animation: sweat-drop 1.5s ease-in-out infinite;
+}
+
+@keyframes eye-dart {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-2px);
+  }
+  75% {
+    transform: translateX(2px);
+  }
+}
+.animate-eye-dart {
+  animation: eye-dart 0.9s ease-in-out infinite;
+}
+
+/* Suit watermark "settle" animation — used by Crazy Eights when chosenSuit
+   becomes active. Starts slightly larger and settles to the resting opacity
+   so the suit change registers in peripheral vision (#1885). The 100% opacity
+   must match the element's resting Tailwind opacity (`opacity-15` = 0.15);
+   otherwise the computed value snaps when the animation ends, producing a
+   visible flash. */
+@keyframes suit-watermark {
+  0% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+  60% {
+    opacity: 0.08;
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 0.15;
+    transform: scale(1);
+  }
+}
+.animate-suit-watermark {
+  animation: suit-watermark 0.4s ease-out;
+}
+
+/* Base first, then the higher-specificity open state — the two set different
+   properties so the cascade result is identical either way, but declaring the
+   specific rule first trips Biome's noDescendingSpecificity. */
+.sidebar-category-chevron {
+  transition: transform 150ms ease;
+}
+
+/* Rotate chevron when sidebar category is open */
+.sidebar-category[open] .sidebar-category-chevron {
+  transform: rotate(90deg);
+}
+
+/* Memory card flip */
+.memory-card {
+  perspective: 600px;
+}
+.memory-card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.4s ease-in-out;
+  transform-style: preserve-3d;
+}
+.memory-card-inner.flipped {
+  transform: rotateY(180deg);
+}
+.memory-card-front,
+.memory-card-back {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  border-radius: 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.memory-card-front {
+  transform: rotateY(180deg);
+}
+
+@keyframes pulse-once {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+.animate-pulse-once {
+  animation: pulse-once 1s ease-in-out 2;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Mobile card deal-in animation (CSS-only replacement for Framer Motion spring) */
+@keyframes card-deal-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-card-deal-in {
+  animation: card-deal-in 0.15s ease-out both;
+}
+
+/* Keyboard focus indicator for card buttons.
+ *
+ * Card buttons carry inline styles on BOTH channels a focus ring could use:
+ * `boxShadow` (selectedCardStyle / highlightCardStyle / playableCardStyle /
+ * smartHighlightStyle — the "off" branch sets `none`, not nothing) and
+ * `outline` (trumpRingStyle / meldCardStyle / playableRingStyle — meldCardStyle
+ * sets one on *every* hand card during the GinRummy and Chinchon discard and
+ * layoff phases). Inline styles beat any class-based utility, so a Tailwind
+ * `ring-*` or `outline-*` is erased in exactly the states a player is most
+ * likely to be navigating by keyboard. See issue #5359.
+ *
+ * A focus indicator that decorative inline styles can suppress is not a focus
+ * indicator. `scripts/check-design-tokens.mjs` asserts this block is present.
+ */
+.card-focus-ring:focus-visible {
+  /* biome-ignore lint/complexity/noImportantStyles: inline outline on card buttons must not hide the focus ring (#5363) */
+  outline: 2px solid var(--color-ds-accent) !important;
+  outline-offset: 2px;
+}
+
+/* Respect reduced motion preferences.
+ * Universal enforcement (issue #4315): rather than an allowlist of animation
+ * class names — which silently missed arbitrary `animate-[…]` utilities and
+ * every future animation — near-zero every animation/transition here. This is
+ * the single source of truth for motion suppression; components no longer need
+ * `motion-safe:` / useReducedMotion just to disable CSS animation. Using
+ * 0.01ms (not `animation: none`) keeps `animationend`/`transitionend` handlers
+ * firing, so completion logic (card-flip, deal-in) still resolves. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    /* biome-ignore-start lint/complexity/noImportantStyles: this is the
+       accessibility reset — it exists precisely to beat every component's own
+       animation/transition declaration, so `!important` is the mechanism, not
+       an accident. Dropping it would silently un-suppress motion for users who
+       asked for less of it, and `scripts/check-design-tokens.mjs` asserts this
+       block is present. */
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+    /* biome-ignore-end lint/complexity/noImportantStyles: see above */
+  }
+}

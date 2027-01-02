@@ -2,7 +2,12 @@
 export type Design = 'SPADE' | 'CLOVER' | 'HEART' | 'DIAMOND';
 
 /** トランプのカードです。 */
-export type Card = { design: Design; value: number };
+export type Card = {
+	/** スート */
+	design: Design;
+	/** 数字。A は 1、J・Q・K は 11・12・13 */
+	value: number;
+};
 
 /** 52枚のカードを decks 組作り、まとめてFisher-Yates法で混ぜます。 */
 export function newDeck(decks = 1): Card[] {

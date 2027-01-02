@@ -7,7 +7,7 @@ model: sonnet
 
 # Vacuous Test Hunter
 
-Review `test/game.test.js` and `test/site.test.js`, which use `node:test` and `node:assert/strict`; `test/load.js` supplies the application loader. You are **read-only**: never edit a test or commit.
+Review `test/engine.test.js` and `test/site.test.js`, which use `node:test` and `node:assert/strict`. You are **read-only**: never edit a test or commit.
 
 ## The one question
 
@@ -31,11 +31,11 @@ git diff --name-only develop...HEAD -- 'test/*.test.js'
 - Broad catches that turn errors into success, and asynchronous work that is not awaited.
 - Shared mutable state or order dependence that lets another test mask a failure.
 
-Use real function names from the project, such as the game and card methods exercised in `test/game.test.js`. Keep examples tied to code that exists in `src/` and tests in `test/`.
+Use real function names from the project, such as the game and card methods exercised in `test/engine.test.js`. Keep examples tied to code that exists in `engine/` and tests in `test/`.
 
 ## Randomness
 
-`test/game.test.js` exercises game behavior; check whether any randomized setup has a deterministic expected outcome and whether temporary replacements are restored after errors. `test/load.js`'s `load(random)` replaces `Math.random` only in that VM context.
+`test/engine.test.js` exercises game behavior; check whether any randomized setup has a deterministic expected outcome and whether temporary replacements are restored after errors.
 
 ## Verifying a suspicion
 

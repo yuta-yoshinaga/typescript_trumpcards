@@ -1,7 +1,14 @@
 import type { Card } from './card.js';
 
 /** サイドベットの役です。odds は賭け金に対する配当の倍率です。 */
-export type SideBetOutcome = { type: number; name: string; odds: number };
+export type SideBetOutcome = {
+	/** 役の番号 */
+	type: number;
+	/** 役の英語名 */
+	name: string;
+	/** 賭け金に対する配当倍率 */
+	odds: number;
+};
 
 /** 役がない結果です。 */
 const noOutcome: SideBetOutcome = { type: 0, name: '', odds: 0 };

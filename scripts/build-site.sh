@@ -9,15 +9,9 @@ else
   out="$root/$out_arg"
 fi
 
-if [[ ! -f "$root/dst/BlackJack.js" ]]; then
-  echo 'Run npm run build before building the site.' >&2
-  exit 1
-fi
-
 mkdir -p "$out"
-rm -rf "$out/index.html" "$out/css" "$out/images" "$out/js" "$out/dst"
-cp "$root/index.html" "$out/index.html"
-cp -R "$root/css" "$root/images" "$root/js" "$out/"
-mkdir -p "$out/dst"
-find "$root/dst" -maxdepth 1 -type f -name '*.js' -exec cp {} "$out/dst/" \;
-cp -R "$root/dst/lib" "$out/dst/lib"
+rm -rf "$out/index.html" "$out/assets" "$out/images" "$out/sounds" "$out/css" "$out/js" "$out/dst"
+"$root/node_modules/.bin/vite" build --config "$root/web/vite.config.mjs" --outDir "$out"
+mkdir -p "$out/images" "$out/sounds"
+find "$root/images" -maxdepth 1 -type f \( -name '*.png' -o -name '*.ico' \) -exec cp {} "$out/images/" \;
+find "$root/web/go/frontend/public/sounds" -maxdepth 1 -type f \( -name '*.ogg' -o -name '*.mp3' \) -exec cp {} "$out/sounds/" \;

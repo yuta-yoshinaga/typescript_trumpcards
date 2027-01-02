@@ -57,7 +57,7 @@ files=$(git diff --cached --name-only)
 if [ "$scope" = worktree ]; then
   files+=$'\n'"$(git diff --name-only HEAD 2>/dev/null || true)"$'\n'"$(git ls-files -o --exclude-standard)"
 fi
-if ! printf '%s\n' "$files" | awk 'NF && ($0 ~ /\.(ts|js|mjs|cjs)$/ || $0 ~ /(^|\/)(package\.json|package-lock\.json|tsconfig\.json|biome\.json)$/) { found=1 } END { exit !found }'; then
+if ! printf '%s\n' "$files" | awk 'NF && ($0 ~ /\.(ts|tsx|js|mjs|cjs)$/ || $0 ~ /(^|\/)(package\.json|package-lock\.json|tsconfig\.json|biome\.json)$/) { found=1 } END { exit !found }'; then
   echo '{}'
   exit 0
 fi

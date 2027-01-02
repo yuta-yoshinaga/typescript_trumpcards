@@ -4,7 +4,6 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { root } = require('./load.js');
 const { BlackJackGame } = require('../dst/engine/index.js');
 const { basicStrategy } = require('../dst/engine/strategy.js');
 const { perfectPairs, twentyOnePlus3 } = require('../dst/engine/side-bets.js');
@@ -13,9 +12,9 @@ const { Hand } = require('../dst/engine/hand.js');
 const { countingValue, isBalanced } = require('../dst/engine/counting.js');
 const { CpuSeat, countingBet } = require('../dst/engine/cpu.js');
 
-// What go_trumpcards 33bf1406c answers to the same deck and commands.
+// What go_trumpcards 033453975 answers to the same deck and commands.
 // GO_BLACKJACK names a larger recording to replay instead.
-const recording = process.env.GO_BLACKJACK || path.join(root, 'test/fixtures/go-blackjack.json');
+const recording = process.env.GO_BLACKJACK || path.join(__dirname, 'fixtures/go-blackjack.json');
 const { base, strategy, games } = JSON.parse(fs.readFileSync(recording, 'utf8'));
 
 const suits = { s: 'SPADE', c: 'CLOVER', h: 'HEART', d: 'DIAMOND' };
@@ -290,7 +289,6 @@ test('KO has no true count', () => {
 });
 
 test('a split that runs out of cards leaves the count as it was, with counting off as well', () => {
-  // go_trumpcards changes the count here even with counting off. That is a bug, and is not copied.
   const { exec } = start(['s8', 'h10', 'c8', 'h7', 'd5']);
   exec('bet', 10);
   assert.equal(exec('split').message, 'deck exhausted');
@@ -298,13 +296,34 @@ test('a split that runs out of cards leaves the count as it was, with counting o
 });
 
 test('a second split that runs out of cards still leaves a hand from a split', () => {
-  // go_trumpcards forgets the first split here, and then allows to double down. That is a bug, and is not copied.
   const { exec } = start(['s8', 'h10', 'c8', 'h7', 'd8', 'd5']);
   exec('toggledas');
   exec('bet', 10);
   assert.equal(exec('split').doubleDownBlock, 3);
   const refused = exec('split');
   assert.deepEqual([refused.message, refused.doubleDownBlock], ['deck exhausted', 3]);
+});
+
+test('a hand of three cards, which cannot surrender, is told to hit on 16 and to stand on 17', () => {
+  const sixteen = start(['s10', 'h10', 'c2', 'h7', 'c4']);
+  sixteen.exec('togglehint');
+  sixteen.exec('bet', 10);
+  const told = sixteen.exec('hit');
+  assert.deepEqual([told.hands[0].score, told.suggestedAction], [16, 1]);
+  const seventeen = start(['s10', 'h1', 'c2', 'h7', 'c5']);
+  seventeen.exec('togglesoft17');
+  seventeen.exec('togglehint');
+  seventeen.exec('bet', 10);
+  seventeen.exec('declineinsurance');
+  const answer = seventeen.exec('hit');
+  assert.deepEqual([answer.hands[0].score, answer.suggestedAction], [17, 2]);
+});
+
+test('a computer player that cannot surrender stands on 17 against an ace', () => {
+  const seat = new CpuSeat();
+  seat.hands = [new Hand(cards(['s10', 'c2', 'd5']), 50)];
+  seat.play({ dealerUp: cards(['h1'])[0], hitsSoft17: true, doubleAfterSplit: true, surrenderAllowed: true, draw: () => cards(['c2'])[0], count() {} });
+  assert.deepEqual([seat.hands[0].cards.length, seat.hands[0].stood], [3, true]);
 });
 
 /** A computer player with two eights against a six, after it has drawn `names` in turn, the last one again and again. */

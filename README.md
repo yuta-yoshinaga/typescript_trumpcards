@@ -1,8 +1,10 @@
 # typescript_trumpcards
-ブラックジャックアルゴリズムをTypeScriptで実装
+ブラックジャックをTypeScriptとReactで実装
 
 ## Description
-ブラックジャックのアルゴリズムをTypeScriptで実装したプロジェクトです。
+ブラックジャックをブラウザで遊べるプロジェクトです。画面は go_trumpcards の React 画面、ルールは TypeScript の engine/ です。
+
+公開ページ: https://yuta-yoshinaga.github.io/typescript_trumpcards/
 
 ## Usage
 ### Install

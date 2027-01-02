@@ -162,7 +162,6 @@ func play(r *rand.Rand) game {
 	}
 	deck := g.Decks[0]
 	phase := 1
-	running := 0
 	flag := func(k string, a ...any) {
 		k = fmt.Sprintf(k, a...)
 		if _, ok := g.keys[k]; !ok {
@@ -269,18 +268,6 @@ func play(r *rand.Rand) game {
 			load(raw, cards)
 			deck = name(cards)
 			g.Decks = append(g.Decks, deck)
-		} else if !o.CountingEnabled && o.RunningCount != running && o.RunningCount != 0 {
-			cut("running count changes while counting is off")
-			return false
-		}
-		running = o.RunningCount
-		if h := o.Hands[o.CurrentHandIdx]; o.Phase == 4 && (h.Stood || h.Busted || h.Surrendered) {
-			cut("stuck on a finished hand")
-			return false
-		}
-		if cmd == "split" && len(o.Hands) > 1 && o.Message == "deck exhausted" {
-			cut("a hand from a split is no longer one after another split runs out of cards")
-			return false
 		}
 		g.Steps = append(g.Steps, step{cmd, amount, options, json.RawMessage(out), made})
 		if made {
@@ -405,16 +392,6 @@ func play(r *rand.Rand) game {
 		}
 	}
 	return g
-}
-
-// bugs counts the games cut short before an answer that is a bug in Go.
-var bugs = map[string]int{}
-var bugsLock sync.Mutex
-
-func cut(why string) {
-	bugsLock.Lock()
-	defer bugsLock.Unlock()
-	bugs[why]++
 }
 
 // strategy lists the action for each hand against 2, 3, ... 10 and ace.
@@ -567,6 +544,5 @@ func main() {
 	for _, k := range keys {
 		fmt.Println(k)
 	}
-	fmt.Println("cut short:", bugs)
 	fmt.Println("picked", len(picked), "of", len(all))
 }

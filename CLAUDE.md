@@ -2,7 +2,7 @@
 
 ## Overview
 
-This repository publishes a React Blackjack page from `web/`, using `engine/` for game rules. Open the page served over HTTP from `_site/` after `npm run site` or `npm run test:browser`; opening `index.html` directly is unsupported. `src/` is the source of the old page and is not used by the current page.
+This repository publishes a React Blackjack page from `web/`, using `engine/` for game rules. Open the page served over HTTP from `_site/` after `npm run site` or `npm run test:browser`; opening `index.html` directly is unsupported.
 
 ## Requirements and commands
 
@@ -11,8 +11,8 @@ This repository publishes a React Blackjack page from `web/`, using `engine/` fo
 
 ```sh
 npm run build
-npm test
-npm run coverage
+npm test                       # runs npm run build first
+npm run coverage               # runs npm run build first
 npm run lint
 npm run typecheck
 npm run docs
@@ -29,26 +29,26 @@ node scripts/go-screen.mjs sync <SHA>
 ## Architecture and generated files
 
 - Run `npm ci --prefix typedoc` before `npm run docs` or `npm run site`.
-- `web/` is the current React page, and `engine/` provides its Blackjack rules as ES modules, with the same commands and responses as `go_trumpcards`. `src/` contains the old page source and is not used by the current page. `test/fixtures/go-blackjack.json` records Go responses and can be regenerated with `record-go-blackjack.go`.
-- Document `src/` in Japanese TSDoc. `npm run site` generates TypeDoc output in `_site/docs/`, published at https://yuta-yoshinaga.github.io/typescript_trumpcards/docs/. Missing class, method, property, or variable documentation fails the build. The `typedoc/package.json` override avoids the vulnerable minimatch version used by TypeDoc.
+- `web/` is the current React page, and `engine/` provides its Blackjack rules as ES modules, with the same commands and responses as `go_trumpcards`. `test/fixtures/go-blackjack.json` records Go responses and can be regenerated with `record-go-blackjack.go`.
+- Document `engine/` in Japanese TSDoc. `npm run site` generates TypeDoc output in `_site/docs/`, published at https://yuta-yoshinaga.github.io/typescript_trumpcards/docs/. Missing class, method, property, or variable documentation fails the build. The `typedoc/package.json` override avoids the vulnerable minimatch version used by TypeDoc.
 - On a push to `master`, `pages.yml` publishes the output of `npm run site` from `_site/` to https://yuta-yoshinaga.github.io/typescript_trumpcards/. Pushes to `develop` do not publish. If the page starts using a new file or folder, add it to `scripts/build-site.sh`; `test/site.test.js` checks the collected site.
 - On a push to `master`, `release-tag.yml` chooses the next version from Conventional Commits and creates a `v`-prefixed tag and GitHub Release (`feat` increments minor; `fix` and similar changes increment patch). Keep this file identical to `reversinodejs`. Tags without `v` are ignored, so keep `v1.0.3` as the starting point (on the same commit as `1.0.3`).
-- `src/` compiles strictly for ES2022 with TypeScript 7. TypeDoc needs TypeScript 6, so it is a separate package in `typedoc/`.
+- `engine/` compiles strictly for ES2022 with TypeScript 7. TypeDoc needs TypeScript 6, so it is a separate package in `typedoc/`.
 - Files in the shared-hooks manifest are distributed from `go_trumpcards`. Fix them there, then sync them here.
 
 ## Tests and style
 
-- Tests are `test/*.test.js` using `node:test`. Legacy tests use `dst/`; the browser test serves `_site/` over HTTP.
+- Tests are `test/*.test.js` using `node:test`; the browser test serves `_site/` over HTTP.
 - A natural (21 with the first two cards) beats a drawn 21 for either side, and two naturals tie, as in `go_trumpcards`.
-- `src/` is a global script with no imports or exports. `dst/` is ignored build output and must not be committed. `npm test` and coverage build first; `test/load.js` loads `dst/` in a fresh `node:vm`. Tests do not depend on shuffle order; e2e fixes `Math.random` to choose the deck.
+- `dst/` is ignored build output and must not be committed. Tests do not depend on shuffle order; e2e fixes `Math.random` to choose the deck.
 - `web/tsconfig.json` checks only `contract.ts`.
-- `src/` and `README.md` use CRLF; `src/` uses tabs. New files use LF.
+- `README.md` uses CRLF. New files use LF. Indent `engine/` with tabs.
 
 ## Hooks and workflow
 
 - `.claude/hooks/npm-gate.sh` runs lint, typecheck, and tests before a commit containing `.ts`, `.tsx`, `.js`, `.mjs`, or `.cjs` files, `package.json`, `package-lock.json`, `tsconfig.json`, or `biome.json`. It needs `npm ci` to have run. `dele-receipt` does not check TypeScript changes and still reports `ok`; run `scripts/check.sh` after a delegated change.
 - Use the `land-pr` skill to prepare or land a pull request and the `mutation-proof` skill to show a test catches a regression. Use the `vacuous-test-hunter` agent to review test assertions.
 - `develop` is the default branch and pull request target. Pushes, pull request creation, and merges require the user's explicit instruction in the current session.
-- `renovate.json` has Renovate open update pull requests against `develop` on Monday mornings (Asia/Tokyo). It merges minor and patch updates into `develop` by itself once every check passes. A person merges major updates, the grouped actions below, and every release to `master`. It keeps TypeScript below 7 in `typedoc/` until TypeDoc supports TypeScript 7. Renovate groups `release-tag.yml` actions and the Pages deploy actions for a person to review because they do not run on pull requests.
+- `renovate.json` has Renovate open update pull requests against `develop` on Monday mornings (Asia/Tokyo). It merges minor and patch updates into `develop` by itself once every check passes. A person merges major updates, the grouped actions below, and every release to `master`. It keeps TypeScript below 7 in `typedoc/` until TypeDoc supports TypeScript 7. Renovate groups `release-tag.yml` actions and the Pages deploy actions for a person to review because they do not run on pull requests. Screen libraries follow the go_trumpcards frontend versions, so a person must check and merge their updates.
 - GitHub rulesets protect `develop` and `master`: change them through a pull request that passes `Hook Tests`, `Lint`, `Tests`, and `Browser Tests`. Keep these names the same in `ci.yml`, the ruleset, and `merge-gate.sh`.
 - Use Conventional Commits: `<type>[optional scope]: <description>`.

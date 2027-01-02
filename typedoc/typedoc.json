@@ -2,12 +2,16 @@
   "$schema": "https://typedoc.org/schema.json",
   "name": "typescript_trumpcards",
   "entryPoints": [
-    "../src/BlackJack.ts",
-    "../src/Card.ts",
-    "../src/Player.ts",
-    "../src/TrumpCards.ts"
+    "../engine/blackjack.ts",
+    "../engine/card.ts",
+    "../engine/counting.ts",
+    "../engine/cpu.ts",
+    "../engine/hand.ts",
+    "../engine/index.ts",
+    "../engine/side-bets.ts",
+    "../engine/strategy.ts"
   ],
-  "tsconfig": "../src/tsconfig.json",
+  "tsconfig": "../engine/tsconfig.json",
   "readme": "none",
   "out": "../_site/docs",
   "lang": "ja",

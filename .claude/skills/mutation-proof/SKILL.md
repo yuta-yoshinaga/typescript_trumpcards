@@ -10,7 +10,7 @@ argument-hint: "<file> <old-literal> <new-literal> -- <test command...>"
 Use this after adding a test that claims to cover a branch:
 
 ```bash
-bash .claude/skills/mutation-proof/scripts/mutate.sh src/BlackJack.ts 'if(score < 17){' 'if(score < 16){' -- npm test
+bash .claude/skills/mutation-proof/scripts/mutate.sh engine/blackjack.ts '<old literal>' '<new literal>' -- node --test test/engine.test.js
 ```
 
 Choose a mutation that breaks the behavior asserted by the test. The literal must match exactly once; zero or multiple matches abort. The script restores the original file before the second run and on interruption.

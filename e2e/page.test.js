@@ -105,6 +105,16 @@ for (const [random, dealer, player, message, change] of [
   });
 }
 
+test('two hands and a side bet reach the rules', async () => {
+  await open(0);
+  await page.getByLabel('ハンド数').selectOption('2');
+  await page.getByLabel('PP (ペアベット)').fill('20');
+  await button('ベット').click();
+  // Two hands of 10 and the side bet of 20 leave 960 of the 1000 chips.
+  await page.getByText('プレイヤー: 960 チップ').first().waitFor();
+  await waitForCards(['s04', 'z01', 's02', 's05', 's03', 's06']);
+});
+
 test('the log of a finished round opens', async () => {
   await open(0);
   await button('ベット').click();

@@ -8,8 +8,8 @@ const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { root } = require('./load.js');
 
+const root = path.join(__dirname, '..');
 let temp;
 let site;
 const build = () => execFileSync('bash', [path.join(root, 'scripts/build-site.sh'), site], { stdio: 'pipe' });
@@ -63,7 +63,7 @@ test('every sound that the page plays is in the site', () => {
 
 // A wildcard in typedoc/typedoc.json fails with the patched minimatch, so the sources are listed there.
 test('every source file is in the API documentation', () => {
-  const sources = fs.readdirSync(path.join(root, 'src')).filter((name) => name.endsWith('.ts'));
+  const sources = fs.readdirSync(path.join(root, 'engine')).filter((name) => name.endsWith('.ts'));
   const { entryPoints } = JSON.parse(fs.readFileSync(path.join(root, 'typedoc/typedoc.json'), 'utf8'));
-  assert.deepEqual(entryPoints, sources.sort().map((name) => `../src/${name}`));
+  assert.deepEqual(entryPoints, sources.sort().map((name) => `../engine/${name}`));
 });

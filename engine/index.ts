@@ -13,23 +13,38 @@ import type { Card } from './card.js';
 import type { CpuSeat } from './cpu.js';
 import { type Hand, isBlackJack, type Result, scoreOf } from './hand.js';
 
+/** API で使うカード型を公開します。 */
 export type { Card };
 
 /** 手札 1 つの応答です。result と netChange は、ラウンドが終わると付きます。 */
 export type HandResponse = {
+	/** 21 を超えない範囲で A を 11 と数えた点数 */
 	score: number;
+	/** 手札のカード */
 	cards: Card[];
+	/** 手札の賭け金 */
 	bet: number;
+	/** 手札を止めたか */
 	stood: boolean;
+	/** ダブルダウン済みか */
 	doubled: boolean;
+	/** 点数が 21 を超えたか */
 	busted: boolean;
+	/** 最初の 2 枚で 21 か */
 	isBlackJack: boolean;
+	/** 同じ値の 2 枚を分けられるか */
 	canSplit: boolean;
+	/** サレンダー済みか */
 	surrendered: boolean;
+	/** 現在サレンダーできるか */
 	canSurrender: boolean;
+	/** ラウンド終了時の勝敗 */
 	result?: Result;
+	/** ラウンド終了時のチップ増減 */
 	netChange?: number;
+	/** ボーナスの翻訳キー */
 	bonusKey: string;
+	/** ボーナス額 */
 	bonusAmount: number;
 };
 
@@ -45,22 +60,53 @@ export type CpuPlayerResponse = {
 
 /** go_trumpcards の BlackJackResponse と同じ形の応答です。 */
 export type BlackJackResponse = {
-	dealer: { score: number; cards: Card[]; chips: number };
-	player: { score: number; cards: null; chips: number };
+	/** ディーラーの手札とチップ */
+	dealer: {
+		/** ディーラーの点数。終了前は伏せ札を含めないため 0 */
+		score: number;
+		/** ディーラーのカード。終了前は最初の 1 枚のみ */
+		cards: Card[];
+		/** API 互換用のディーラーチップ */
+		chips: number;
+	};
+	/** API 互換用のプレイヤー情報 */
+	player: {
+		/** API 互換用の点数 */
+		score: number;
+		/** 現行応答では使わないため null */
+		cards: null;
+		/** プレイヤーのチップ */
+		chips: number;
+	};
+	/** プレイヤーの各手札 */
 	hands: HandResponse[];
+	/** 現在操作中の手札の位置 */
 	currentHandIdx: number;
+	/** ゲームの進行段階 */
 	phase: Phase;
+	/** ダブルダウンできない理由 */
 	doubleDownBlock: number;
+	/** インシュランスの賭け金 */
 	insuranceBet: number;
+	/** インシュランスを選べるラウンドか */
 	insuranceAvailable: boolean;
+	/** 基本戦略の助言を表示する設定か */
 	hintEnabled: boolean;
+	/** 基本戦略が勧める操作 */
 	suggestedAction: number;
+	/** 使用するデッキ数 */
 	deckCount: number;
+	/** 最初に賭けた手札の数 */
 	multiHandCount: number;
+	/** Perfect Pairs の賭け金 */
 	perfectPairsBet: number;
+	/** 21+3 の賭け金 */
 	twentyOnePlus3Bet: number;
+	/** サイドベットの結果 */
 	sideBetResults?: SideBetResult[];
+	/** 操作拒否の理由、またはラウンド結果の文 */
 	message: string;
+	/** message に対応する翻訳キー */
 	messageCode?: string;
 	/** 山札を作ってから見えたカードのカウント */
 	runningCount: number;
@@ -71,7 +117,10 @@ export type BlackJackResponse = {
 } & TableRules;
 
 /** 棋譜の応答です。ラウンドが終わるまでは空です。 */
-export type ActionLogResponse = { entries: BlackJack['actionLog'] };
+export type ActionLogResponse = {
+	/** 終了したラウンドの操作履歴 */
+	entries: BlackJack['actionLog'];
+};
 
 /** ラウンドの結果ごとの文と翻訳キーです。 */
 const resultMessages = {
@@ -94,6 +143,7 @@ function reset(game: BlackJack, options: CommandOptions): void {
 }
 
 /** コマンド名ごとの操作です。 */
+/** API コマンド名をゲーム操作へ対応付けます。 */
 const actions = {
 	reset,
 	bet: (game: BlackJack, { amount = 0, ...betOptions }: CommandOptions) => game.bet(amount, betOptions),
@@ -117,13 +167,40 @@ const actions = {
 	setcpucount: (game: BlackJack, { amount = 0 }: CommandOptions) => game.setRules({ cpuPlayerCount: amount }),
 	togglesoft17: (game: BlackJack) => game.setRules({ dealerHitsSoft17: !game.rules.dealerHitsSoft17 }),
 	toggledas: (game: BlackJack) => game.setRules({ doubleAfterSplit: !game.rules.doubleAfterSplit }),
-};
+} satisfies Record<Command, (game: BlackJack, options: CommandOptions) => void>;
 
-/** ゲームを進めるコマンドです。名前は go_trumpcards と同じです。 */
-export type Command = keyof typeof actions;
+/** go_trumpcards と同じ API コマンド名です。 */
+export type Command =
+	| 'reset'
+	| 'bet'
+	| 'hit'
+	| 'stand'
+	| 'doubledown'
+	| 'split'
+	| 'insurance'
+	| 'declineinsurance'
+	| 'surrender'
+	| 'earlysurrender'
+	| 'declineearlysurrender'
+	| 'togglehint'
+	| 'setdeckcount'
+	| 'setsurrenderrule'
+	| 'setpenetration'
+	| 'togglecounting'
+	| 'setcountingsystem'
+	| 'setcpucount'
+	| 'togglesoft17'
+	| 'toggledas';
 
 /** ゲームを作るときに選べるものです。newDeck には、使う山札を返す関数を渡せます。 */
-export type GameOptions = { chips?: number; deckCount?: number; newDeck?: (deckCount: number) => Card[] };
+export type GameOptions = {
+	/** ゲーム開始時のチップ */
+	chips?: number;
+	/** 使用するデッキ数 */
+	deckCount?: number;
+	/** 山札を作る関数。指定すると順番を制御できます */
+	newDeck?: (deckCount: number) => Card[];
+};
 
 /** go_trumpcards のサーバーと同じコマンドを受け、同じ形で答えるブラックジャックです。 */
 export class BlackJackGame {

@@ -6,15 +6,44 @@ import { perfectPairs, twentyOnePlus3 } from './side-bets.js';
 import { Advice, basicStrategy, unavailableSurrenderAdvice } from './strategy.js';
 
 /** 進行の段階です。値は go_trumpcards と同じです。 */
-export const Phase = { bet: 1, insurance: 3, action: 4, end: 5, earlySurrender: 6 } as const;
+export const Phase = {
+	/** 賭けを受け付ける段階 */
+	bet: 1,
+	/** インシュランスを選ぶ段階 */
+	insurance: 3,
+	/** 手札を操作する段階 */
+	action: 4,
+	/** ラウンド終了後 */
+	end: 5,
+	/** アーリーサレンダーを選ぶ段階 */
+	earlySurrender: 6,
+} as const;
 /** 進行の段階の値です。 */
 export type Phase = (typeof Phase)[keyof typeof Phase];
 
 /** サレンダーのルールです。値は go_trumpcards と同じです。 */
-export const SurrenderRule = { late: 0, early: 1, none: 2 } as const;
+export const SurrenderRule = {
+	/** ディーラーのブラックジャック確認後にサレンダーできる */
+	late: 0,
+	/** ディーラーのブラックジャック確認前にサレンダーできる */
+	early: 1,
+	/** サレンダーできない */
+	none: 2,
+} as const;
 
 /** ダブルダウンできない理由です。値は go_trumpcards と同じです。 */
-export const DoubleDownBlock = { none: 0, wrongPhase: 1, notTwoCards: 2, afterSplit: 3, insufficientChips: 5 } as const;
+export const DoubleDownBlock = {
+	/** ダブルダウンできる */
+	none: 0,
+	/** 操作段階ではない */
+	wrongPhase: 1,
+	/** 手札が 2 枚ではない */
+	notTwoCards: 2,
+	/** スプリット後のダブルダウンが禁止されている */
+	afterSplit: 3,
+	/** チップが足りない */
+	insufficientChips: 5,
+} as const;
 
 /** 卓のルールです。項目名は go_trumpcards の応答と同じです。 */
 export type TableRules = {
@@ -46,10 +75,28 @@ export const DEFAULT_RULES: Readonly<TableRules> = {
 };
 
 /** 賭けるときに選べるものです。 */
-export type BetOptions = { perfectPairsBet?: number; twentyOnePlus3Bet?: number; handCount?: number };
+export type BetOptions = {
+	/** Perfect Pairs に賭ける額 */
+	perfectPairsBet?: number;
+	/** 21+3 に賭ける額 */
+	twentyOnePlus3Bet?: number;
+	/** 最初に賭ける手札の数 */
+	handCount?: number;
+};
 
 /** サイドベットの結果です。betType の 1 は Perfect Pairs、2 は 21+3 です。payout は賭け金の払い戻しを含みません。 */
-export type SideBetResult = { betType: number; resultType: number; resultName: string; betAmount: number; payout: number };
+export type SideBetResult = {
+	/** サイドベットの種類。1 は Perfect Pairs、2 は 21+3 */
+	betType: number;
+	/** 成立した役の番号 */
+	resultType: number;
+	/** 成立した役の名前 */
+	resultName: string;
+	/** 賭け金 */
+	betAmount: number;
+	/** 賭け金を除いた配当 */
+	payout: number;
+};
 
 /** 最初のチップ */
 export const DEFAULT_CHIPS = 1000;
@@ -77,11 +124,17 @@ export class RuleError extends Error {}
 
 /** 棋譜の 1 行です。playerIdx の -1 はディーラーと進行を表します。 */
 export type LogEntry = {
+	/** ラウンド内の操作番号 */
 	turnNumber: number;
+	/** 操作した席。-1 はディーラーまたは進行 */
 	playerIdx: number;
+	/** 操作の分類 */
 	actionType: string;
+	/** 表示・翻訳用の操作コード */
 	detailCode: string;
+	/** 操作に付随する値 */
 	detailParams?: Record<string, string>;
+	/** 操作で引いたカード */
 	cards?: Card[];
 };
 

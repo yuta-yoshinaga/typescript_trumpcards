@@ -34,7 +34,7 @@ node scripts/go-screen.mjs sync <SHA>
 - On a push to `master`, `pages.yml` publishes the output of `npm run site` from `_site/` to https://yuta-yoshinaga.github.io/typescript_trumpcards/. Pushes to `develop` do not publish. If the page starts using a new file or folder, add it to `scripts/build-site.sh`; `test/site.test.js` checks the collected site.
 - On a push to `master`, `release-tag.yml` chooses the next version from Conventional Commits and creates a `v`-prefixed tag and GitHub Release (`feat` increments minor; `fix` and similar changes increment patch). Keep this file identical to `reversinodejs`. Tags without `v` are ignored, so keep `v1.0.3` as the starting point (on the same commit as `1.0.3`).
 - `engine/` compiles strictly for ES2022 with TypeScript 7. TypeDoc needs TypeScript 6, so it is a separate package in `typedoc/`.
-- Files in the shared-hooks manifest are distributed from `go_trumpcards`. Fix them there, then sync them here.
+- Files in the shared-hooks manifest are distributed from `repo-standards`. Fix them there, then sync them here.
 
 ## Tests and style
 

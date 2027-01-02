@@ -9,7 +9,9 @@
     "../engine/hand.ts",
     "../engine/index.ts",
     "../engine/side-bets.ts",
-    "../engine/strategy.ts"
+    "../engine/strategy.ts",
+    "../engine/variant-strategy.ts",
+    "../engine/variants.ts"
   ],
   "tsconfig": "../engine/tsconfig.json",
   "readme": "none",

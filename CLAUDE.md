@@ -2,7 +2,7 @@
 
 ## Overview
 
-This repository publishes a React Blackjack page from `web/`, using `engine/` for game rules. Open the page served over HTTP from `_site/` after `npm run site` or `npm run test:browser`; opening `index.html` directly is unsupported.
+This repository publishes a React page from `web/` with Blackjack, Spanish 21, and Double Exposure. Choose a game with `#/`, `#/spanish21`, or `#/doubleexposure`; differing rules are settings in `engine/variants.ts`. Open the page served over HTTP from `_site/` after `npm run site` or `npm run test:browser`; opening `index.html` directly is unsupported.
 
 ## Requirements and commands
 
@@ -29,7 +29,8 @@ node scripts/go-screen.mjs sync <SHA>
 ## Architecture and generated files
 
 - Run `npm ci --prefix typedoc` before `npm run docs` or `npm run site`.
-- `web/` is the current React page, and `engine/` provides its Blackjack rules as ES modules, with the same commands and responses as `go_trumpcards`. `test/fixtures/go-blackjack.json` records Go responses and can be regenerated with `record-go-blackjack.go`.
+- `web/` is the current React page, and `engine/` provides the game rules as ES modules, with the same commands and responses as `go_trumpcards`. `test/fixtures/go-blackjack.json`, `go-spanish21.json`, and `go-doubleexposure.json` record Go responses. `record-go-blackjack.go` takes the game's name as its first argument.
+- A reset with settings keeps the variant here; Go loses it ([go_trumpcards#12277](https://github.com/yuta-yoshinaga/go_trumpcards/issues/12277)). The recorder puts it back.
 - Document `engine/` in Japanese TSDoc. `npm run site` generates TypeDoc output in `_site/docs/`, published at https://yuta-yoshinaga.github.io/typescript_trumpcards/docs/. Missing class, method, property, or variable documentation fails the build. The `typedoc/package.json` override avoids the vulnerable minimatch version used by TypeDoc.
 - On a push to `master`, `pages.yml` publishes the output of `npm run site` from `_site/` to https://yuta-yoshinaga.github.io/typescript_trumpcards/. Pushes to `develop` do not publish. If the page starts using a new file or folder, add it to `scripts/build-site.sh`; `test/site.test.js` checks the collected site.
 - On a push to `master`, `release-tag.yml` chooses the next version from Conventional Commits and creates a `v`-prefixed tag and GitHub Release (`feat` increments minor; `fix` and similar changes increment patch). Keep this file identical to `reversinodejs`. Tags without `v` are ignored, so keep `v1.0.3` as the starting point (on the same commit as `1.0.3`).
@@ -39,7 +40,7 @@ node scripts/go-screen.mjs sync <SHA>
 ## Tests and style
 
 - Tests are `test/*.test.js` using `node:test`; the browser test serves `_site/` over HTTP.
-- A natural (21 with the first two cards) beats a drawn 21 for either side, and two naturals tie, as in `go_trumpcards`.
+- In standard Blackjack, a natural (21 with the first two cards) beats a drawn 21 for either side, and two naturals tie, as in `go_trumpcards`.
 - `dst/` is ignored build output and must not be committed. Tests do not depend on shuffle order; e2e fixes `Math.random` to choose the deck.
 - `web/tsconfig.json` checks only `contract.ts`.
 - `README.md` uses CRLF. New files use LF. Indent `engine/` with tabs.

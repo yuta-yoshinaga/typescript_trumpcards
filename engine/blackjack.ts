@@ -3,7 +3,8 @@ import { CountingSystem, countingValue, isBalanced } from './counting.js';
 import { CpuSeat, type CpuTable } from './cpu.js';
 import { BUST_OVER, Hand, isBlackJack, isSoft, type Result, scoreOf } from './hand.js';
 import { perfectPairs, twentyOnePlus3 } from './side-bets.js';
-import { Advice, basicStrategy, unavailableSurrenderAdvice } from './strategy.js';
+import { Advice } from './strategy.js';
+import { type Variant, variants, type VariantName } from './variants.js';
 
 /** 進行の段階です。値は go_trumpcards と同じです。 */
 export const Phase = {
@@ -150,6 +151,8 @@ function isValidBet(amount: number): boolean {
 
 /** ブラックジャックのルールと状態です。ルールは go_trumpcards に合わせます。 */
 export class BlackJack {
+	/** ゲームのルール */
+	readonly variant: Variant;
 	/** 進行の段階 */
 	phase: Phase = Phase.bet;
 	/** プレイヤーのチップ */
@@ -185,7 +188,7 @@ export class BlackJack {
 	/** このラウンドの棋譜 */
 	actionLog: LogEntry[] = [];
 	/** 新しい山札を作る関数 */
-	private readonly newDeck: (deckCount: number) => Card[];
+	private readonly newDeck: (deckCount: number, withTens?: boolean) => Card[];
 	/** 山札 */
 	private deck: Card[];
 	/** 山札から引いた枚数 */
@@ -194,11 +197,12 @@ export class BlackJack {
 	private deckOutdated = false;
 
 	/** ゲームを作ります。makeDeck を渡すと、その並びの山札を使います。 */
-	constructor(chips: number = DEFAULT_CHIPS, deckCount = 1, makeDeck: (deckCount: number) => Card[] = newDeck) {
+	constructor(chips: number = DEFAULT_CHIPS, deckCount = 1, makeDeck: (deckCount: number, withTens?: boolean) => Card[] = newDeck, variant: VariantName = 'blackjack') {
 		this.chips = chips;
+		this.variant = variants[variant];
 		this.deckCount = deckCount;
 		this.newDeck = makeDeck;
-		this.deck = makeDeck(deckCount);
+		this.deck = makeDeck(deckCount, this.variant.withTens);
 	}
 
 	/** 次のラウンドの賭けに戻します。チップが最低の賭け金より少なければ補充します。 */
@@ -219,7 +223,7 @@ export class BlackJack {
 		for (const seat of this.cpuSeats) seat.reset();
 		const remaining = this.deck.length - this.drawn;
 		if (this.deckOutdated || remaining * 100 < this.deck.length * (100 - this.rules.deckPenetration)) {
-			this.deck = this.newDeck(this.deckCount);
+			this.deck = this.newDeck(this.deckCount, this.variant.withTens);
 			this.drawn = 0;
 			this.runningCount = 0;
 			this.deckOutdated = false;
@@ -267,7 +271,7 @@ export class BlackJack {
 		this.log(0, 'bet', 'bet', { detailParams: { amount: String(amount) } });
 		this.settleSideBets();
 		this.dealCpus();
-		if (this.dealer[0].value === 1) {
+		if (this.dealer[0].value === 1 && this.variant.insuranceOffered) {
 			this.insuranceAvailable = true;
 			this.phase = Phase.insurance;
 			if (this.rules.countingEnabled && this.decisionCount >= INSURANCE_COUNT) {
@@ -399,11 +403,11 @@ export class BlackJack {
 		if (!this.hintEnabled) return Advice.none;
 		if (this.phase === Phase.insurance) return Advice.declineInsurance;
 		if (this.phase !== Phase.action && this.phase !== Phase.earlySurrender) return Advice.none;
-		const advice = basicStrategy(this.currentHand, this.dealer[0], this.rules.dealerHitsSoft17);
+		const advice = this.variant.advice(this.currentHand, this.dealer, this.rules.dealerHitsSoft17);
 		// アーリーサレンダーで選べるのは、降りるか続けるかだけです。続けるときは go_trumpcards と同じく stand を返します。
 		if (this.phase === Phase.earlySurrender) return advice === Advice.surrender ? advice : Advice.stand;
 		if (advice === Advice.surrender && (this.rules.surrenderRule === SurrenderRule.none || !this.currentHand.canSurrender)) {
-			return unavailableSurrenderAdvice(this.currentHand);
+			return this.variant.unavailableSurrenderAdvice(this.currentHand, this.dealer);
 		}
 		return advice;
 	}
@@ -500,7 +504,12 @@ export class BlackJack {
 
 	/** 棋譜に 1 行足します。 */
 	private log(playerIdx: number, actionType: string, detail: string, extra: Pick<LogEntry, 'detailParams' | 'cards'> = {}): void {
-		this.actionLog.push({ turnNumber: this.actionLog.length + 1, playerIdx, actionType, detailCode: `blackjack.log.${detail}`, ...extra });
+		this.logDetail(playerIdx, actionType, `blackjack.log.${detail}`, extra);
+	}
+
+	/** 完全な詳細コードで棋譜に 1 行足します。 */
+	private logDetail(playerIdx: number, actionType: string, detailCode: string, extra: Pick<LogEntry, 'detailParams' | 'cards'> = {}): void {
+		this.actionLog.push({ turnNumber: this.actionLog.length + 1, playerIdx, actionType, detailCode, ...extra });
 	}
 
 	/** インシュランスの後、アーリーサレンダーか操作に進みます。 */
@@ -569,36 +578,46 @@ export class BlackJack {
 		this.log(-1, 'dealerstand', 'dealerStand');
 	}
 
-	/** 手札とディーラーを比べます。21 で並んだら、最初の 2 枚で 21 の側が勝ちます。 */
+	/** 手札とディーラーを比べ、バリアントの 21 とナチュラルの決まりを適用します。 */
 	private judge(hand: Hand): Result {
 		const dealerScore = scoreOf(this.dealer);
 		if (hand.busted) return -1;
-		if (dealerScore > BUST_OVER || hand.score > dealerScore) return 1;
-		if (hand.score < dealerScore) return -1;
+		if (dealerScore > BUST_OVER) return 1;
+		if (hand.score === BUST_OVER && this.variant.player21AlwaysWins) return 1;
+		if (hand.score !== dealerScore) return hand.score > dealerScore ? 1 : -1;
 		const dealerNatural = isBlackJack(this.dealer);
-		if (hand.isNatural === dealerNatural) return 0;
-		return hand.isNatural ? 1 : -1;
+		if (hand.isNatural !== dealerNatural) return hand.isNatural ? 1 : -1;
+		if (hand.isNatural && this.variant.playerNaturalWinsTie) return 1;
+		return this.variant.dealerWinsTies ? -1 : 0;
 	}
 
 	/** 精算してラウンドを終えます。 */
 	private finish(): void {
-		for (const player of [this, ...this.cpuSeats]) {
+		for (const [seatIndex, player] of [this, ...this.cpuSeats].entries()) {
 			if (isBlackJack(this.dealer)) player.chips += player.insuranceBet * 3;
-			for (const hand of player.hands) player.chips += this.settle(hand);
+			for (const [handIndex, hand] of player.hands.entries()) player.chips += this.settle(hand, seatIndex === 0 ? handIndex : seatIndex);
 		}
 		this.phase = Phase.end;
 		this.log(-1, 'result', { 1: 'resultWin', 0: 'resultDraw', '-1': 'resultLose' }[this.roundResult]);
 	}
 
 	/** 手札 1 つの勝敗を決め、受け取るチップを返します。賭け金は先に引いてあり、サレンダーの半額は返してあります。 */
-	private settle(hand: Hand): number {
+	private settle(hand: Hand, logIdx: number): number {
 		if (hand.surrendered) {
 			hand.result = -1;
 			hand.netChange = -hand.bet / 2;
 			return 0;
 		}
 		hand.result = this.judge(hand);
-		hand.netChange = hand.result * hand.bet * (hand.result === 1 && hand.isNatural ? 1.5 : 1);
+		const bonus = hand.result === 1 && !hand.isNatural && !hand.doubled ? this.variant.bonus?.(hand) : undefined;
+		if (bonus) {
+			hand.netChange = hand.bet * bonus.odds;
+			hand.bonusKey = bonus.key;
+			hand.bonusAmount = hand.netChange - hand.bet;
+			this.logDetail(logIdx, 'bonus', bonus.key);
+		} else {
+			hand.netChange = hand.result * hand.bet * (hand.result === 1 && hand.isNatural ? this.variant.naturalOdds : 1);
+		}
 		return hand.bet + hand.netChange;
 	}
 }

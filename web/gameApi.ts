@@ -1,7 +1,10 @@
 export * from './go/frontend/src/api/games/blackjack';
-import { createBlackJackLikeApi } from './go/frontend/src/api/games/blackjack';
+export { spanish21Api } from './go/frontend/src/api/games/spanish21';
+export { doubleexposureApi } from './go/frontend/src/api/games/doubleexposure';
 import { gameExec } from './gameExec';
 
-export const spanish21Api = createBlackJackLikeApi('spanish21');
-export const doubleexposureApi = createBlackJackLikeApi('doubleexposure');
-export const actionLogApi = { blackjack: () => gameExec('blackjack', { command: 'log' }) };
+export const actionLogApi = {
+  blackjack: () => gameExec('blackjack', { command: 'log' }),
+  spanish21: () => gameExec('spanish21', { command: 'log' }),
+  doubleexposure: () => gameExec('doubleexposure', { command: 'log' }),
+};

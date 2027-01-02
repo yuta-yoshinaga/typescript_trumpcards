@@ -13,9 +13,12 @@ const { countingValue, isBalanced } = require('../dst/engine/counting.js');
 const { CpuSeat, countingBet } = require('../dst/engine/cpu.js');
 
 // What go_trumpcards 033453975 answers to the same deck and commands.
-// GO_BLACKJACK names a larger recording to replay instead.
-const recording = process.env.GO_BLACKJACK || path.join(__dirname, 'fixtures/go-blackjack.json');
-const { base, strategy, games } = JSON.parse(fs.readFileSync(recording, 'utf8'));
+// GO_RECORDINGS names a folder with larger recordings to replay instead.
+const recordings = ['blackjack', 'spanish21', 'doubleexposure'].map((variant) => {
+  const file = path.join(process.env.GO_RECORDINGS || path.join(__dirname, 'fixtures'), `go-${variant}.json`);
+  return { variant, ...JSON.parse(fs.readFileSync(file, 'utf8')) };
+});
+const { strategy } = recordings[0];
 
 const suits = { s: 'SPADE', c: 'CLOVER', h: 'HEART', d: 'DIAMOND' };
 const cards = (names) => names.map((name) => ({ design: suits[name[0]], value: Number(name.slice(1)) }));
@@ -37,26 +40,49 @@ function play(decks, options = {}) {
 }
 const start = (names, chips = 1000) => play([cards(names)], { chips });
 
-test('the recording holds games', () => assert.ok(games.length >= 40));
+for (const { variant, base, games } of recordings) {
+  test(`the recording of ${variant} holds games`, () => assert.ok(games.length >= 40));
 
-games.forEach(({ decks, deckCount, chips, steps }, index) => {
-  test(`game ${index} answers as Go does`, () => {
-    const { exec, made } = play(decks.map(deckOf), { chips, deckCount });
-    let expected = base;
-    steps.forEach(({ command, amount, options, out }, at) => {
-      const step = `step ${at}: ${command} ${amount ?? ''} ${JSON.stringify(options ?? {})}`;
-      const answer = exec(command, amount, options);
-      if (command === 'log') {
-        assert.deepEqual(answer, out, step);
-        return;
-      }
-      // A step holds only what changed; null marks a field that is gone.
-      expected = Object.fromEntries(Object.entries({ ...expected, ...out }).filter(([, value]) => value !== null));
-      assert.deepEqual(answer, expected, step);
+  games.forEach(({ decks, deckCount, chips, steps }, index) => {
+    test(`${variant} game ${index} answers as Go does`, () => {
+      const { exec, made } = play(decks.map(deckOf), { chips, deckCount, variant });
+      let expected = base;
+      steps.forEach(({ command, amount, options, out }, at) => {
+        const step = `step ${at}: ${command} ${amount ?? ''} ${JSON.stringify(options ?? {})}`;
+        const answer = exec(command, amount, options);
+        if (command === 'log') {
+          assert.deepEqual(answer, out, step);
+          return;
+        }
+        // A step holds only what changed; null marks a field that is gone.
+        expected = Object.fromEntries(Object.entries({ ...expected, ...out }).filter(([, value]) => value !== null));
+        assert.deepEqual(answer, expected, step);
+      });
+      assert.equal(made.length, decks.length);
     });
-    assert.equal(made.length, decks.length);
   });
-});
+}
+
+// Each row of hints is one hand of two cards, against every two cards of the dealer: 1 1, 1 2, ... 10 10.
+for (const { variant, hints } of recordings.slice(1)) {
+  for (const [rule, surrenderRule] of [['late', 0], ['early', 1], ['none', 2]]) {
+    test(`the hints of ${variant} are those of Go when surrender is ${rule}`, () => {
+      assert.equal(Object.keys(hints[rule]).length, 55);
+      const card = (design, value) => ({ design, value: value === 10 ? 13 : value });
+      for (const [hand, row] of Object.entries(hints[rule])) {
+        const [first, second] = hand.split(' ').map(Number);
+        const answers = Array.from({ length: 100 }, (_, i) => {
+          const { exec } = play([[card('SPADE', first), card('CLOVER', Math.floor(i / 10) + 1), card('HEART', second), card('DIAMOND', (i % 10) + 1)]], { variant });
+          exec('setsurrenderrule', surrenderRule);
+          exec('togglehint');
+          const dealt = exec('bet', 10);
+          return (dealt.phase === 3 ? exec('declineinsurance') : dealt).suggestedAction;
+        });
+        assert.equal(answers.join(''), row, hand);
+      }
+    });
+  }
+}
 
 for (const [rule, rows] of Object.entries(strategy)) {
   test(`the advice of ${rule} is that of Go for every kind of hand`, () => {
@@ -360,4 +386,139 @@ test('a computer player gets new chips only when it cannot bet any more', () => 
     seat.reset();
     assert.equal(seat.chips, next);
   }
+});
+
+// The dealer holds king and nine, or what `dealer` names. Returns the finished round of a bet of 100.
+const spanish = (player, dealer = ['h13', 'd9']) => {
+  const [first, second, ...drawn] = player;
+  const { exec } = play([cards([first, dealer[0], second, dealer[1], ...drawn, ...dealer.slice(2)])], { variant: 'spanish21' });
+  exec('bet', 100);
+  for (const _ of drawn) exec('hit');
+  return { end: exec('stand'), log: exec('log') };
+};
+
+for (const [player, key, profit] of [
+  ['s6 h7 c8', '678.mixed', 150],
+  ['h8 h6 h7', '678.samesuit', 200],
+  ['s7 s8 s6', '678.spade', 300],
+  ['s7 h7 s7', '777.mixed', 150],
+  ['d7 d7 d7', '777.samesuit', 200],
+  ['s7 s7 s7', '777.spade', 300],
+  ['s2 h3 c4 d5 s7', 'fivecard21', 150],
+  ['s2 h2 c3 d3 s4 h7', 'sixcard21', 200],
+  ['s2 h2 c2 d3 s3 h4 c5', 'sevencard21', 300],
+  ['s1 h1 c2 d2 s2 h2 c5 d6', 'sevencard21', 300],
+]) {
+  test(`Spanish 21 pays ${profit} on 100 for ${player}`, () => {
+    const { end, log } = spanish(player.split(' '));
+    const bonusKey = `spanish21.bonus.${key}`;
+    assert.deepEqual(end.hands.map((hand) => [hand.result, hand.netChange, hand.bonusKey, hand.bonusAmount]), [[1, profit, bonusKey, profit - 100]]);
+    assert.deepEqual(end.bonuses, [bonusKey]);
+    assert.equal(end.player.chips, 1000 + profit);
+    assert.deepEqual(log.entries.filter((entry) => entry.actionType === 'bonus').map((entry) => [entry.playerIdx, entry.detailCode]), [[0, bonusKey]]);
+  });
+}
+
+for (const [name, names, options] of [
+  ['two hands', 's6 h7 h13 h7 s7 d9 c8 c7', { handCount: 2 }],
+  ['split hands', 's7 h13 h7 d9 s8 c7 c6 d7', {}],
+]) {
+  test(`Spanish 21 pays and logs a bonus for each of ${name}`, () => {
+    const { exec } = play([cards(names.split(' '))], { variant: 'spanish21' });
+    const dealt = exec('bet', 100, options);
+    if (dealt.hands.length === 1) exec('split');
+    for (const command of ['hit', 'stand', 'hit']) exec(command);
+    const end = exec('stand');
+    const keys = ['spanish21.bonus.678.mixed', 'spanish21.bonus.777.mixed'];
+    assert.deepEqual(end.hands.map((hand) => [hand.netChange, hand.bonusKey, hand.bonusAmount]), keys.map((key) => [150, key, 50]));
+    assert.deepEqual(end.bonuses, keys);
+    const log = exec('log').entries.slice(-3).map((entry) => [entry.playerIdx, entry.actionType, entry.detailCode]);
+    assert.deepEqual(log, [[0, 'bonus', keys[0]], [1, 'bonus', keys[1]], [-1, 'result', 'blackjack.log.resultWin']]);
+  });
+}
+
+test('Spanish 21 pays no bonus for another 21 of three or four cards', () => {
+  for (const player of ['s6 h6 c9', 's7 h5 c9', 's2 h3 c7 d9']) {
+    const { end } = spanish(player.split(' '));
+    assert.deepEqual([end.hands[0].netChange, end.hands[0].bonusKey, 'bonuses' in end], [100, '', false], player);
+  }
+});
+
+test('Spanish 21 pays no bonus for a win with five cards that are not 21', () => {
+  const { end } = spanish('s2 h3 c4 d5 s6'.split(' '), ['h13', 'd8']);
+  assert.deepEqual([end.hands[0].score, end.hands[0].netChange, end.hands[0].bonusKey], [20, 100, '']);
+});
+
+test('Spanish 21 pays no bonus after a double down', () => {
+  const { exec } = play([cards(['s7', 'h13', 's7', 'd9', 's7'])], { variant: 'spanish21' });
+  exec('bet', 100);
+  const end = exec('doubledown');
+  assert.deepEqual([end.hands[0].score, end.hands[0].netChange, end.hands[0].bonusKey], [21, 200, '']);
+});
+
+test('in Spanish 21 a player 21 beats every 21 of the dealer', () => {
+  const { end } = spanish(['s13', 'h5', 'c6'], ['h13', 'd5', 'd6']);
+  assert.deepEqual([end.dealer.score, end.hands[0].netChange, end.messageCode], [21, 100, 'spanish21.result.player21BeatsDealer21']);
+  const { exec } = play([cards(['s1', 'h13', 's12', 'd1'])], { variant: 'spanish21' });
+  assert.equal(exec('bet', 100).hands[0].netChange, 150);
+});
+
+test('Spanish 21 is played without tens', () => {
+  const sizes = {};
+  for (const { value } of newDeck(2, false)) sizes[value] = (sizes[value] ?? 0) + 1;
+  assert.deepEqual(sizes, Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13].map((value) => [value, 8])));
+  const game = new BlackJackGame({ variant: 'spanish21', deckCount: 8, chips: 10000 });
+  const seen = new Set();
+  for (let round = 0; round < 150; round++) {
+    for (const hand of game.exec({ command: 'bet', amount: 10, handCount: 3 }).hands) for (const { value } of hand.cards) seen.add(value);
+    while (game.exec({ command: 'stand' }).phase !== 5) game.exec({ command: 'declineinsurance' });
+    game.exec({ command: 'reset' });
+  }
+  assert.equal(seen.has(10), false);
+  assert.equal(seen.has(13), true);
+});
+
+test('Double Exposure shows both cards of the dealer and offers no insurance', () => {
+  const { exec } = play([cards(['s10', 'h1', 's6', 'd5'])], { variant: 'doubleexposure' });
+  const dealt = exec('bet', 100);
+  assert.deepEqual([dealt.phase, dealt.insuranceAvailable, dealt.dealer.score, dealt.dealer.cards], [4, false, 16, cards(['h1', 'd5'])]);
+});
+
+for (const [name, names, change] of [
+  ['a tie loses', 's10 h10 s9 d9', -100],
+  ['a natural pays even money', 's1 h10 s13 d9', 100],
+  ['a natural beats a natural', 's1 h1 s13 d13', 100],
+  ['a higher score wins even money', 's10 h10 s10 d9', 100],
+]) {
+  test(`in Double Exposure ${name}`, () => {
+    const { exec } = play([cards(names.split(' '))], { variant: 'doubleexposure' });
+    const dealt = exec('bet', 100);
+    const end = dealt.phase === 5 ? dealt : exec('stand');
+    assert.deepEqual([end.hands[0].netChange, end.player.chips], [change, 1000 + change]);
+  });
+}
+
+// Two cards make a hard 20 only as a pair, which has its own advice, so the recorded hints leave this row out.
+test('the hint of Double Exposure for a hard 20 of three cards is to hit only against a 20', () => {
+  const seen = new Set();
+  for (let up = 1; up <= 10; up++) {
+    for (let hole = 1; hole <= 10; hole++) {
+      if (up * hole === 10 && (up === 1 || hole === 1)) continue; // a natural ends the round
+      const { exec } = play([cards(['s5', `h${up}`, 'h6', `d${hole}`, 'c9'])], { variant: 'doubleexposure' });
+      exec('togglehint');
+      const { score } = exec('bet', 10).dealer;
+      seen.add(score);
+      assert.equal(exec('hit').suggestedAction, score === 20 ? 1 : 2, `${up} ${hole}`);
+    }
+  }
+  assert.equal(seen.size, 17);
+});
+
+// Go forgets the variant here, and goes on with standard Blackjack (yuta-yoshinaga/go_trumpcards#12277).
+test('a reset with settings keeps the variant', () => {
+  const deck = cards(['s10', 'h10', 's9', 'd9']);
+  const { exec } = play([deck], { variant: 'doubleexposure' });
+  exec('reset', undefined, { dealerHitsSoft17: true });
+  assert.equal(exec('bet', 100).dealer.cards.length, 2);
+  assert.equal(exec('stand').hands[0].netChange, -100);
 });

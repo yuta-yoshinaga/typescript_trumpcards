@@ -58,9 +58,9 @@ afterEach(async () => {
 
 const button = (name) => page.getByRole('button', { name, exact: true });
 /** Opens the page with every random number fixed, which fixes the deck, and closes the offer of a tutorial. */
-const open = async (random) => {
+const open = async (random, game = '') => {
   if (random !== undefined) await page.addInitScript((value) => { Math.random = () => value; }, random);
-  await page.goto(origin + base);
+  await page.goto(origin + base + game);
   await button('スキップ').click();
   await button('スキップ').waitFor({ state: 'hidden' });
 };
@@ -160,5 +160,79 @@ for (const [width, height] of [[1280, 900], [390, 780]]) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     const { y, height: tall } = await button('スタンド').boundingBox();
     assert.ok(y >= 0 && y + tall <= height, 'the buttons must be on the screen');
+  });
+}
+
+const gameLink = (name) => page.getByRole('navigation').getByRole('link', { name, exact: true });
+const names = ['ブラックジャック', 'スパニッシュ21', 'ダブルエクスポージャー・ブラックジャック'];
+const currentGame = () => page.getByRole('navigation').locator('[aria-current="page"]').allTextContents();
+
+test('Spanish 21 pays its bonus for a 21 of five cards', async () => {
+  await open(0.185, '#/spanish21');
+  await button('ベット').click();
+  await waitForCards(['s12', 'z01', 'h04', 'c05']);
+  for (let i = 0; i < 3; i++) await button('ヒット').click();
+  await waitForCards(['s12', 'z01', 'h04', 'c05', 's01', 'h09', 'd02']);
+  await button('スタンド').click();
+  assert.match(await page.getByTestId('hand-bonus-0').textContent(), /5-card 21 .*\+5$/);
+  assert.match(await page.getByTestId('round-net-change').textContent(), /\+15/);
+});
+
+test('Double Exposure shows both cards of the dealer, who wins a tie, also in the next round', async () => {
+  await open(0.08, '#/doubleexposure');
+  await button('ベット').click();
+  await waitForCards(['c12', 'd11', 's13', 'h12']);
+  await button('スタンド').click();
+  await page.getByText('あなたの負けです。', { exact: true }).first().waitFor();
+  assert.match(await page.getByTestId('round-net-change').textContent(), /-10/);
+  await button('次のゲーム').click();
+  await button('確認').click();
+  await button('ベット').click();
+  await page.waitForFunction(() => document.querySelectorAll('img[src*="images/"]').length === 4);
+  assert.equal(await page.locator('img[src*="z01"]').count(), 0);
+});
+
+test('the links change the game, each game keeps its own chips, and the back button returns', async () => {
+  await open(0);
+  assert.deepEqual(await currentGame(), [names[0]]);
+  await button('ベット').click();
+  await button('スタンド').click();
+  await page.getByText('プレイヤー: 990 チップ').first().waitFor();
+  await gameLink(names[1]).click();
+  await button('スキップ').click();
+  await page.getByText('プレイヤー: 1000 チップ').first().waitFor();
+  await page.getByRole('heading', { name: names[1] }).first().waitFor();
+  assert.deepEqual(await currentGame(), [names[1]]);
+  assert.ok(page.url().endsWith(`${base}#/spanish21`));
+  await page.goBack();
+  await page.getByText('プレイヤー: 990 チップ').first().waitFor();
+  assert.deepEqual(await currentGame(), [names[0]]);
+});
+
+test('an unknown address opens Blackjack', async () => {
+  await open(0, '#/poker');
+  assert.deepEqual(await currentGame(), [names[0]]);
+  await button('ベット').click();
+  await waitForCards(['s03', 'z01', 's02', 's04']);
+});
+
+for (const [game, name, heading] of [['spanish21', names[1], 'スパニッシュ21'], ['doubleexposure', names[2], 'ダブルエクスポージャー']]) {
+  test(`${game} has its own log and manual, and fits a phone`, async () => {
+    await page.setViewportSize({ width: 390, height: 780 });
+    await open(0, `#/${game}`);
+    assert.deepEqual(await currentGame(), [name]);
+    const nav = await page.getByRole('navigation').boundingBox();
+    const link = await gameLink(name).boundingBox();
+    assert.ok(link.x >= nav.x - 1 && link.x < nav.x + nav.width / 2, 'the link of the current game must be in sight');
+    await button('ベット').click();
+    const { y, height } = await button('スタンド').boundingBox();
+    assert.ok(y >= 0 && y + height <= 780, 'the buttons must be on the screen');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    await button('スタンド').click();
+    await button('棋譜を見る').click();
+    await page.getByText('スタンド', { exact: false }).first().waitFor();
+    await page.keyboard.press('Escape');
+    await button('マニュアル').click();
+    await page.getByRole('dialog').getByRole('heading', { name: heading }).first().waitFor();
   });
 }

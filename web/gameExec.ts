@@ -11,7 +11,11 @@ export class ApiError extends Error {
   }
 }
 
-const game = new BlackJackGame();
+const games = {
+  blackjack: new BlackJackGame(),
+  spanish21: new BlackJackGame({ variant: 'spanish21' }),
+  doubleexposure: new BlackJackGame({ variant: 'doubleexposure' }),
+};
 
 type GameResponse = BlackJackResponse | ActionLogResponse;
 
@@ -21,7 +25,8 @@ export async function gameExec(
   name: string,
   body: { command: 'log' } | { command: Command; amount?: number; [key: string]: unknown },
 ): Promise<GameResponse> {
-  if (name !== 'blackjack') throw new ApiError(404);
+  if (!Object.hasOwn(games, name)) throw new ApiError(404);
+  const game = games[name as keyof typeof games];
   if (body.command === 'log') return game.exec({ command: 'log' });
   return game.exec(body);
 }

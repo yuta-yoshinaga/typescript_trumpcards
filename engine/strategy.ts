@@ -70,14 +70,20 @@ const hardTable = [
 ];
 
 /** 値の同じ 2 枚ならその値を、違えば undefined を返します。 */
-function pairValue({ cards }: Hand): number | undefined {
+export function pairValue({ cards }: Hand): number | undefined {
 	return cards.length === 2 && cardValue(cards[0]) === cardValue(cards[1]) ? cardValue(cards[0]) : undefined;
+}
+
+/** ディーラーのカードを基本戦略表の列番号に変換します。 */
+export function dealerColumn(card: Card): number {
+	const value = cardValue(card);
+	return value === 1 ? 9 : value - 2;
 }
 
 /** 基本戦略の助言を返します。hitsSoft17 は、ディーラーが A を 11 と数えた 17 でも引くルールかです。 */
 export function basicStrategy(hand: Hand, dealerUp: Card, hitsSoft17: boolean): number {
 	const dealer = cardValue(dealerUp);
-	const column = dealer === 1 ? 9 : dealer - 2;
+	const column = dealerColumn(dealerUp);
 	const pair = pairValue(hand);
 	if (pair !== undefined) return Number(pairTable[pair - 1][column]);
 	const { score } = hand;

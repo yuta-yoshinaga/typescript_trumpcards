@@ -1,10 +1,11 @@
-// Records what the Blackjack of go_trumpcards answers, for stacked decks and random commands.
+// Records what a Blackjack game of go_trumpcards answers, for stacked decks and random commands.
 // To run it, copy this file to cmd/gen/main.go in a copy of go_trumpcards at the commit that
 // test/engine.test.js names, and then:
 //
-//	go run -buildvcs=false ./cmd/gen picked.json all.json
+//	go run -buildvcs=false ./cmd/gen blackjack picked.json all.json
 //
-// picked.json is go-blackjack.json: the few games that together show every recorded behaviour.
+// The first argument is blackjack, spanish21 or doubleexposure. picked.json is go-<game>.json:
+// the few games that together show every recorded behaviour.
 package main
 
 import (
@@ -48,6 +49,21 @@ type shoe struct {
 	Dn int    `json:"dn"`
 }
 
+// variant is the game to record.
+var variant string
+
+func newGame() *domain.BlackJack {
+	switch variant {
+	case "blackjack":
+		return domain.NewDefaultBlackJack()
+	case "spanish21":
+		return domain.NewSpanish21BlackJack()
+	case "doubleexposure":
+		return domain.NewDoubleExposureBlackJack()
+	}
+	panic("unknown game " + variant)
+}
+
 func must(err error) {
 	if err != nil {
 		panic(err)
@@ -69,6 +85,9 @@ func stack(r *rand.Rand, decks int) []card {
 	for i := 0; i < decks; i++ {
 		for d := 1; d <= 4; d++ {
 			for v := 1; v <= 13; v++ {
+				if v == 10 && variant == "spanish21" {
+					continue
+				}
 				all = append(all, card{D: d, V: v})
 			}
 		}
@@ -85,6 +104,10 @@ func stack(r *rand.Rand, decks int) []card {
 	ace := func(c card) bool { return c.V == 1 }
 	ten := func(c card) bool { return c.V >= 10 }
 	suit := all[0].D
+	if variant == "spanish21" && r.Intn(2) == 0 {
+		stackBonus(r, bring)
+		return all
+	}
 	switch r.Intn(14) { // deal order with one hand: player, dealer, player, dealer
 	case 0: // pair, then more of it
 		v := all[0].V
@@ -127,6 +150,20 @@ func stack(r *rand.Rand, decks int) []card {
 	return all
 }
 
+// stackBonus leads the player to a bonus of Spanish 21, if they have one hand and draw until 21.
+func stackBonus(r *rand.Rand, bring func(int, func(card) bool)) {
+	hands := [][]int{{6, 7, 8}, {7, 7, 7}, {2, 3, 4, 5, 7}, {2, 2, 3, 3, 4, 7}, {2, 2, 2, 3, 3, 4, 5}, {1, 2, 3, 4, 11}}
+	hand := hands[r.Intn(len(hands))]
+	suit := r.Intn(8) // 1 to 4 is a suit, anything else leaves the suits to chance
+	for i, at := range r.Perm(len(hand)) {
+		pos := i + 2
+		if i < 2 {
+			pos = 2 * i
+		}
+		bring(pos, func(c card) bool { return c.V == hand[at] && (suit < 1 || suit > 4 || c.D == suit) })
+	}
+}
+
 func play(r *rand.Rand) game {
 	decks := []int{1, 1, 2, 4, 6, 8}[r.Intn(6)]
 	first := stack(r, decks)
@@ -137,7 +174,7 @@ func play(r *rand.Rand) game {
 	if r.Intn(4) == 0 {
 		g.Chips = []int{0, 5, 10, 20, 30, 55, 100}[r.Intn(7)]
 	}
-	bj := domain.NewDefaultBlackJack()
+	bj := newGame()
 	bj.GetPlayer().SetChips(g.Chips)
 	raw, err := json.Marshal(bj)
 	must(err)
@@ -186,7 +223,13 @@ func play(r *rand.Rand) game {
 			b, err := json.Marshal(options)
 			must(err)
 			must(json.Unmarshal(b, &in))
-			out = it.ResetWithConfig(in.ToConfig())
+			// ToConfig forgets the variant, which would turn the game into standard Blackjack
+			// (yuta-yoshinaga/go_trumpcards#12277). Record what the game does with its variant kept.
+			config := in.ToConfig()
+			if variant != "blackjack" {
+				config.Variant = domain.BlackJackVariantName(variant)
+			}
+			out = it.ResetWithConfig(config)
 		case "bet":
 			out = it.Bet(a, opt("perfectPairsBet"), opt("twentyOnePlus3Bet"), opt("handCount"))
 		case "hit":
@@ -233,12 +276,27 @@ func play(r *rand.Rand) game {
 		if cmd == "log" {
 			g.Steps = append(g.Steps, step{Command: cmd, Out: json.RawMessage(out)})
 			flag("log %v", phase == 5)
+			if variant != "blackjack" {
+				var o struct {
+					Entries []struct {
+						PlayerIdx              int
+						ActionType, DetailCode string
+					}
+				}
+				must(json.Unmarshal([]byte(out), &o))
+				for _, e := range o.Entries {
+					if e.ActionType == "bonus" {
+						flag("log bonus of %d", e.PlayerIdx)
+					}
+				}
+			}
 			return true
 		}
 		type hand struct {
 			Doubled, Busted, IsBlackJack, Surrendered, CanSplit, Stood bool
 			Result                                                     *int
 			Cards                                                      []struct{ Value int }
+			BonusKey                                                   string
 		}
 		var o struct {
 			Phase, DoubleDownBlock, CurrentHandIdx  int
@@ -253,6 +311,10 @@ func play(r *rand.Rand) game {
 				Hands               []hand
 			}
 			SideBetResults []struct{ BetType, ResultType int }
+			Dealer         struct {
+				Score int
+				Cards []struct{ Value int }
+			}
 		}
 		must(json.Unmarshal([]byte(out), &o))
 		order := deck
@@ -288,6 +350,16 @@ func play(r *rand.Rand) game {
 		for _, h := range o.Hands {
 			if h.Result != nil {
 				flag("end r%d dbl%v bust%v bj%v sur%v split%v h17%v", *h.Result, h.Doubled, h.Busted, h.IsBlackJack, h.Surrendered, len(o.Hands) > 1, o.DealerHitsSoft17)
+			}
+		}
+		if variant != "blackjack" && o.Phase == 5 {
+			natural := len(o.Dealer.Cards) == 2 && o.Dealer.Score == 21
+			flag("message %s dealer 21 %v natural %v", o.MessageCode, o.Dealer.Score == 21, natural)
+			for _, h := range o.Hands {
+				flag("bonus %s dealer 21 %v natural %v result %d", h.BonusKey, o.Dealer.Score == 21, natural, *h.Result)
+				if h.Doubled && *h.Result == 1 && len(h.Cards) == 3 {
+					flag("doubled win, sevens %v", h.Cards[0].Value == 7 && h.Cards[1].Value == 7 && h.Cards[2].Value == 7)
+				}
 			}
 		}
 		for _, c := range o.CpuPlayers {
@@ -350,6 +422,9 @@ func play(r *rand.Rand) game {
 				cmd = []string{"insurance", "declineinsurance"}[r.Intn(2)]
 			case 4:
 				cmd = []string{"hit", "hit", "stand", "doubledown", "split", "split", "surrender"}[r.Intn(7)]
+				if variant == "spanish21" && r.Intn(3) > 0 {
+					cmd = "hit"
+				}
 			case 5:
 				do("log", nil, nil)
 				cmd = "reset"
@@ -427,6 +502,49 @@ func strategy(hitsSoft17 bool) map[string]string {
 	return rows
 }
 
+// hints lists the hint for every two cards of the player against every two of the dealer.
+// Each row holds one digit per pair of dealer cards: 1 1, 1 2, ... 1 10, 2 1, ... 10 10.
+// The value 10 is a king, since Spanish 21 has no tens.
+func hints(rule int) map[string]string {
+	face := func(v int) int {
+		if v == 10 {
+			return 13
+		}
+		return v
+	}
+	rows := map[string]string{}
+	for a := 1; a <= 10; a++ {
+		for b := a; b <= 10; b++ {
+			row := ""
+			for i := 0; i < 100; i++ {
+				cards := []card{}
+				for _, v := range []int{a, i/10 + 1, b, i%10 + 1} {
+					cards = append(cards, card{D: len(cards) + 1, V: face(v)})
+				}
+				raw, err := json.Marshal(newGame())
+				must(err)
+				m := map[string]any{}
+				must(json.Unmarshal(raw, &m))
+				m["tc"] = shoe{Dk: cards, Dn: len(cards)}
+				raw, err = json.Marshal(m)
+				must(err)
+				it, err := usecase.RestoreBlackJackInteractor(raw, new(presenter.BlackJackWebPresenter))
+				must(err)
+				it.SetSurrenderRule(rule)
+				it.ToggleHint()
+				var o struct{ Phase, SuggestedAction int }
+				must(json.Unmarshal([]byte(it.Bet(10, 0, 0, 1)), &o))
+				if o.Phase == 3 {
+					must(json.Unmarshal([]byte(it.DeclineInsurance()), &o))
+				}
+				row += strconv.Itoa(o.SuggestedAction)
+			}
+			rows[fmt.Sprint(a, " ", b)] = row
+		}
+	}
+	return rows
+}
+
 // write stores the first answer of a fresh game as "base", and then for each answer only the
 // fields that differ from the answer before it. null marks a field that is gone.
 func write(name string, games []game) {
@@ -435,14 +553,18 @@ func write(name string, games []game) {
 		must(json.Unmarshal(raw, &m))
 		return m
 	}
-	it := usecase.NewBlackJackInteractor(domain.NewDefaultBlackJack(), new(presenter.BlackJackWebPresenter))
+	it := usecase.NewBlackJackInteractor(newGame(), new(presenter.BlackJackWebPresenter))
 	base := []byte(it.Reset())
 	f, err := os.Create(name)
 	must(err)
 	w := bufio.NewWriter(f)
-	tables, err := json.Marshal(map[string]any{"S17": strategy(false), "H17": strategy(true)})
+	field, tables := "strategy", map[string]any{"S17": strategy(false), "H17": strategy(true)}
+	if variant != "blackjack" {
+		field, tables = "hints", map[string]any{"late": hints(0), "early": hints(1), "none": hints(2)}
+	}
+	table, err := json.Marshal(tables)
 	must(err)
-	fmt.Fprintf(w, "{\n\"base\": %s,\n\"strategy\": %s,\n\"games\": [\n", base, tables)
+	fmt.Fprintf(w, "{\n\"base\": %s,\n\"%s\": %s,\n\"games\": [\n", base, field, table)
 	for i, g := range games {
 		steps := make([]step, len(g.Steps))
 		last := fields(base)
@@ -480,6 +602,7 @@ func write(name string, games []game) {
 }
 
 func main() {
+	variant = os.Args[1]
 	all := make([]game, 6000)
 	var wg sync.WaitGroup
 	const workers = 4
@@ -534,8 +657,8 @@ func main() {
 		}
 		picked = append(picked, g)
 	}
-	write(os.Args[1], picked)
-	write(os.Args[2], all)
+	write(os.Args[2], picked)
+	write(os.Args[3], all)
 	keys := []string{}
 	for k, n := range count {
 		keys = append(keys, fmt.Sprintf("%5d %s", n, k))

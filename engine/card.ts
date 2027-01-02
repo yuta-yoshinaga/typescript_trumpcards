@@ -9,12 +9,13 @@ export type Card = {
 	value: number;
 };
 
-/** 52枚のカードを decks 組作り、まとめてFisher-Yates法で混ぜます。 */
-export function newDeck(decks = 1): Card[] {
+/** 52枚または10抜きの48枚を decks 組作り、まとめてFisher-Yates法で混ぜます。 */
+export function newDeck(decks = 1, withTens = true): Card[] {
 	const cards: Card[] = [];
 	for (let deck = 0; deck < decks; deck++) {
 		for (const design of ['SPADE', 'CLOVER', 'HEART', 'DIAMOND'] as const) {
 			for (let value = 1; value <= 13; value++) {
+				if (!withTens && value === 10) continue;
 				cards.push({ design, value });
 			}
 		}

@@ -12,6 +12,7 @@ import {
 import type { Card } from './card.js';
 import type { CpuSeat } from './cpu.js';
 import { type Hand, isBlackJack, type Result, scoreOf } from './hand.js';
+import type { VariantName } from './variants.js';
 
 /** API で使うカード型を公開します。 */
 export type { Card };
@@ -114,6 +115,8 @@ export type BlackJackResponse = {
 	trueCount: number;
 	/** コンピューターの席。いなければ省きます。 */
 	cpuPlayers?: CpuPlayerResponse[];
+	/** Spanish 21 のボーナス翻訳キー */
+	bonuses?: string[];
 } & TableRules;
 
 /** 棋譜の応答です。ラウンドが終わるまでは空です。 */
@@ -143,7 +146,6 @@ function reset(game: BlackJack, options: CommandOptions): void {
 }
 
 /** コマンド名ごとの操作です。 */
-/** API コマンド名をゲーム操作へ対応付けます。 */
 const actions = {
 	reset,
 	bet: (game: BlackJack, { amount = 0, ...betOptions }: CommandOptions) => game.bet(amount, betOptions),
@@ -198,8 +200,10 @@ export type GameOptions = {
 	chips?: number;
 	/** 使用するデッキ数 */
 	deckCount?: number;
-	/** 山札を作る関数。指定すると順番を制御できます */
-	newDeck?: (deckCount: number) => Card[];
+	/** 山札を作る関数。withTens は Spanish 21 では false になり、山札に 10 は含まれません。 */
+	newDeck?: (deckCount: number, withTens?: boolean) => Card[];
+	/** 遊ぶバリアント */
+	variant?: VariantName;
 };
 
 /** go_trumpcards のサーバーと同じコマンドを受け、同じ形で答えるブラックジャックです。 */
@@ -208,8 +212,8 @@ export class BlackJackGame {
 	private readonly game: BlackJack;
 
 	/** ゲームを作ります。 */
-	constructor({ chips = DEFAULT_CHIPS, deckCount = 1, newDeck }: GameOptions = {}) {
-		this.game = new BlackJack(chips, deckCount, newDeck);
+	constructor({ chips = DEFAULT_CHIPS, deckCount = 1, newDeck, variant = 'blackjack' }: GameOptions = {}) {
+		this.game = new BlackJack(chips, deckCount, newDeck, variant);
 	}
 
 	/** 棋譜を返します。 */
@@ -234,10 +238,13 @@ export class BlackJackGame {
 	private respond(refusal?: string): BlackJackResponse {
 		const { game } = this;
 		const ended = game.phase === Phase.end;
+		const faceUp = ended || game.variant.dealerCardsFaceUp;
+		const bonuses = game.hands.map(({ bonusKey }) => bonusKey).filter(Boolean);
+		const message = game.variant.player21Message;
 		return {
 			dealer: {
-				score: ended ? scoreOf(game.dealer) : 0,
-				cards: ended ? game.dealer : game.dealer.slice(0, 1),
+				score: faceUp ? scoreOf(game.dealer) : 0,
+				cards: faceUp ? game.dealer : game.dealer.slice(0, 1),
 				chips: DEFAULT_CHIPS,
 			},
 			player: { score: 0, cards: null, chips: game.chips },
@@ -258,8 +265,10 @@ export class BlackJackGame {
 			perfectPairsBet: game.perfectPairsBet,
 			twentyOnePlus3Bet: game.twentyOnePlus3Bet,
 			...(game.sideBetResults.length > 0 && { sideBetResults: game.sideBetResults }),
+			...(bonuses.length > 0 && { bonuses }),
 			message: '',
 			...(ended && resultMessages[game.roundResult]),
+			...(ended && game.roundResult === 1 && scoreOf(game.dealer) === 21 && message && message),
 			...(refusal !== undefined && { message: refusal, messageCode: undefined }),
 		};
 	}
@@ -268,7 +277,8 @@ export class BlackJackGame {
 	private respondSeat(seat: CpuSeat): CpuPlayerResponse {
 		return {
 			chips: seat.chips,
-			hands: seat.hands.map((hand) => this.respondHand(hand, false)),
+			// Go はコンピューターの手札にも '' と 0 を送ります。
+			hands: seat.hands.map((hand) => ({ ...this.respondHand(hand, false), bonusKey: '', bonusAmount: 0 })),
 			insuranceBet: seat.insuranceBet,
 		};
 	}
@@ -287,8 +297,8 @@ export class BlackJackGame {
 			surrendered: hand.surrendered,
 			canSurrender: this.game.rules.surrenderRule !== SurrenderRule.none && hand.canSurrender,
 			...(ended && { result: hand.result, netChange: hand.netChange }),
-			bonusKey: '',
-			bonusAmount: 0,
+			bonusKey: hand.bonusKey,
+			bonusAmount: hand.bonusAmount,
 		};
 	}
 }

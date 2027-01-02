@@ -49,6 +49,10 @@ export class Hand {
 	result: Result = 0;
 	/** 精算後のチップの増減 */
 	netChange = 0;
+	/** ボーナスの翻訳キー */
+	bonusKey = '';
+	/** ボーナス額 */
+	bonusAmount = 0;
 
 	/** 手札を作ります。 */
 	constructor(cards: Card[] = [], bet = 0, fromSplit = false) {

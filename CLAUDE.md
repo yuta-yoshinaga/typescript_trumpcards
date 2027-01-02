@@ -2,7 +2,7 @@
 
 ## Overview
 
-This repository publishes a React page from `web/` with Blackjack, Spanish 21, and Double Exposure. Choose a game with `#/`, `#/spanish21`, or `#/doubleexposure`; differing rules are settings in `engine/variants.ts`. Open the page served over HTTP from `_site/` after `npm run site` or `npm run test:browser`; opening `index.html` directly is unsupported.
+This repository publishes a React page from `web/` with Blackjack, Spanish 21, Double Exposure, and Casino War. Choose a game with `#/`, `#/spanish21`, `#/doubleexposure`, or `#/casinowar`; differing Blackjack rules are settings in `engine/variants.ts`. Open the page served over HTTP from `_site/` after `npm run site` or `npm run test:browser`; opening `index.html` directly is unsupported.
 
 ## Requirements and commands
 
@@ -29,7 +29,8 @@ node scripts/go-screen.mjs sync <SHA>
 ## Architecture and generated files
 
 - Run `npm ci --prefix typedoc` before `npm run docs` or `npm run site`.
-- `web/` is the current React page, and `engine/` provides the game rules as ES modules, with the same commands and responses as `go_trumpcards`. `test/fixtures/go-blackjack.json`, `go-spanish21.json`, and `go-doubleexposure.json` record Go responses. `record-go-blackjack.go` takes the game's name as its first argument.
+- `web/` is the current React page, and `engine/` provides the game rules as ES modules, with the same commands and responses as `go_trumpcards`. `web/useGameHint.ts` replaces Go's hook, whose original imports the hints of every game. A new game needs a row in `web/games.tsx`, `web/gameExec.ts`, `web/gameApi.ts`, and `web/useGameHint.ts`, its files in `web/go-screen.json`, an export from `engine/index.ts`, a check in `web/contract.ts`, and its engine file in `typedoc/typedoc.json`. `test/fixtures/go-blackjack.json`, `go-spanish21.json`, and `go-doubleexposure.json` record Go responses. `record-go-blackjack.go` takes the game's name as its first argument.
+- `go-casinowar.json` comes from `record-go-game.go`, which takes one definition per game; record the next games with it. `test/replay.js` replays a recording.
 - A reset with settings keeps the variant here; Go loses it ([go_trumpcards#12277](https://github.com/yuta-yoshinaga/go_trumpcards/issues/12277)). The recorder puts it back.
 - Document `engine/` in Japanese TSDoc. `npm run site` generates TypeDoc output in `_site/docs/`, published at https://yuta-yoshinaga.github.io/typescript_trumpcards/docs/. Missing class, method, property, or variable documentation fails the build. The `typedoc/package.json` override avoids the vulnerable minimatch version used by TypeDoc.
 - On a push to `master`, `pages.yml` publishes the output of `npm run site` from `_site/` to https://yuta-yoshinaga.github.io/typescript_trumpcards/. Pushes to `develop` do not publish. If the page starts using a new file or folder, add it to `scripts/build-site.sh`; `test/site.test.js` checks the collected site.

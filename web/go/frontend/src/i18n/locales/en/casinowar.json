@@ -1,0 +1,74 @@
+{
+  "title": "Casino War",
+  "betGuide": "Place an ante; one card is dealt to you and one to the dealer.",
+  "tieGuide": "Tie! Surrender (lose half ante) or go to War (match ante and re-draw).",
+  "warTieRule": "If War results in another tie, the player wins.",
+  "warCost": "War = {{amount}} extra chips",
+  "insufficientChips": "Not enough chips",
+  "betUnavailable": "At least 10 chips are required to bet.",
+  "betTooSmall": "The bet must be at least 10 chips.",
+  "betNotMultiple": "The bet must be a multiple of 10 chips.",
+  "betExceedsChips": "The bet exceeds your chip balance.",
+  "previousBet": "Use last bet ({{amount}})",
+  "label": {
+    "chips": "Chips",
+    "ante": "Ante",
+    "warBet": "War bet",
+    "playerCard": "You",
+    "dealerCard": "Dealer",
+    "initial": "Initial",
+    "burnCards": "Burn cards",
+    "warCards": "War cards"
+  },
+  "button": {
+    "bet": "Bet",
+    "surrender": "Surrender",
+    "war": "Go to war",
+    "reset": "Reset",
+    "rebet": "Rebet ({{amount}})"
+  },
+  "phase": {
+    "bet": "Bet",
+    "initialDealt": "Initial dealt",
+    "tieDecision": "Tie decision",
+    "warDealt": "War dealt",
+    "end": "Result"
+  },
+  "result": {
+    "playerWins": "Player wins!",
+    "dealerWins": "Player loses",
+    "warWin": "War win!",
+    "warTieWin": "War tie — player wins!",
+    "warLoss": "War loss",
+    "surrender": "Surrendered"
+  },
+  "payout": {
+    "total": "Total payout",
+    "netChange": "Net change"
+  },
+  "trend": {
+    "title": "Win/loss trend",
+    "win": "Win",
+    "loss": "Loss",
+    "winShort": "W",
+    "lossShort": "L",
+    "tieShort": "T",
+    "tally": "{{wins}}W {{losses}}L {{ties}}T",
+    "cumulativeNetChange": "Cumulative net change",
+    "clear": "Clear history"
+  },
+  "tutorial": {
+    "betControls": "Enter your ante and place the bet",
+    "actionButtons": "On a tie, choose surrender or go to war",
+    "results": "Result and payout shown here"
+  },
+  "hint": {
+    "warEv": "Going to war has a smaller house edge than surrender — recommended"
+  },
+  "kbd": {
+    "bet": "B",
+    "war": "W",
+    "surrender": "S",
+    "rebet": "E"
+  }
+}

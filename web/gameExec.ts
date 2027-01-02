@@ -1,4 +1,4 @@
-import { BlackJackGame, type ActionLogResponse, type BlackJackResponse, type Command } from '../engine/index.ts';
+import { BlackJackGame, CasinoWarGame, type ActionLogResponse, type BlackJackResponse, type CasinoWarResponse } from '../engine/index.ts';
 
 export const sessionId = 'local';
 
@@ -11,22 +11,23 @@ export class ApiError extends Error {
   }
 }
 
-const games = {
+const games: Record<string, { exec(request: any): GameResponse }> = {
   blackjack: new BlackJackGame(),
   spanish21: new BlackJackGame({ variant: 'spanish21' }),
   doubleexposure: new BlackJackGame({ variant: 'doubleexposure' }),
+  casinowar: new CasinoWarGame(),
 };
 
-type GameResponse = BlackJackResponse | ActionLogResponse;
+type GameResponse = BlackJackResponse | CasinoWarResponse | ActionLogResponse;
 
-export function gameExec<T extends GameResponse>(name: string, body: { command: Command; amount?: number; [key: string]: unknown }): Promise<T>;
-export function gameExec(name: string, body: { command: 'log' }): Promise<ActionLogResponse>;
-export async function gameExec(
-  name: string,
-  body: { command: 'log' } | { command: Command; amount?: number; [key: string]: unknown },
-): Promise<GameResponse> {
+export async function gameExec<T extends GameResponse>(name: string, body: { command: string; amount?: number; [key: string]: unknown }): Promise<T> {
   if (!Object.hasOwn(games, name)) throw new ApiError(404);
-  const game = games[name as keyof typeof games];
-  if (body.command === 'log') return game.exec({ command: 'log' });
-  return game.exec(body);
+  return games[name].exec(body) as T;
+}
+
+/** Same as in Go's gameExec.ts. */
+export function createBetAmountApi<Response, CommandName extends string>(gameName: string) {
+  return {
+    exec: (command: CommandName, amount?: number) => gameExec(gameName, { command, amount }) as Promise<Response>,
+  };
 }

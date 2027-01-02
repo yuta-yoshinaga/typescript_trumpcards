@@ -1,6 +1,6 @@
 import type { Card } from './card.js';
 import { Hand } from './hand.js';
-import { Advice, basicStrategy } from './strategy.js';
+import { Advice, basicStrategy, unavailableSurrenderAdvice } from './strategy.js';
 
 /** 席の最初のチップ */
 const DEFAULT_CHIPS = 1000;
@@ -84,7 +84,8 @@ export class CpuSeat {
 
 	/** 基本戦略の操作を 1 つします。できない操作は、ヒットかスタンドに替えます。 */
 	private act(hand: Hand, table: CpuTable): void {
-		const advice = basicStrategy(hand, table.dealerUp, table.hitsSoft17);
+		const suggested = basicStrategy(hand, table.dealerUp, table.hitsSoft17);
+		const advice = suggested === Advice.surrender && (!table.surrenderAllowed || !hand.canSurrender) ? unavailableSurrenderAdvice(hand) : suggested;
 		const canDouble = hand.cards.length === 2 && this.chips >= hand.bet && (table.doubleAfterSplit || !hand.fromSplit);
 		if ((advice === Advice.double || advice === Advice.doubleOrStand) && canDouble) {
 			this.doubleDown(hand, table);

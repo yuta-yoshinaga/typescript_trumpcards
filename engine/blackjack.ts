@@ -3,7 +3,7 @@ import { CountingSystem, countingValue, isBalanced } from './counting.js';
 import { CpuSeat, type CpuTable } from './cpu.js';
 import { BUST_OVER, Hand, isBlackJack, isSoft, type Result, scoreOf } from './hand.js';
 import { perfectPairs, twentyOnePlus3 } from './side-bets.js';
-import { Advice, basicStrategy } from './strategy.js';
+import { Advice, basicStrategy, unavailableSurrenderAdvice } from './strategy.js';
 
 /** 進行の段階です。値は go_trumpcards と同じです。 */
 export const Phase = { bet: 1, insurance: 3, action: 4, end: 5, earlySurrender: 6 } as const;
@@ -348,15 +348,19 @@ export class BlackJack {
 		if (this.phase !== Phase.action && this.phase !== Phase.earlySurrender) return Advice.none;
 		const advice = basicStrategy(this.currentHand, this.dealer[0], this.rules.dealerHitsSoft17);
 		// アーリーサレンダーで選べるのは、降りるか続けるかだけです。続けるときは go_trumpcards と同じく stand を返します。
-		return this.phase === Phase.action || advice === Advice.surrender ? advice : Advice.stand;
+		if (this.phase === Phase.earlySurrender) return advice === Advice.surrender ? advice : Advice.stand;
+		if (advice === Advice.surrender && (this.rules.surrenderRule === SurrenderRule.none || !this.currentHand.canSurrender)) {
+			return unavailableSurrenderAdvice(this.currentHand);
+		}
+		return advice;
 	}
 
 	/**
 	 * ラウンド全体の結果。最初の手札の点数だけで決まります。
-	 * go_trumpcards に合わせ、サレンダーした手札も点数で比べます。
+	 * 最初の手札がサレンダー済みなら負けです。
 	 */
 	get roundResult(): Result {
-		return this.judge(this.hands[0]);
+		return this.hands[0].surrendered ? -1 : this.judge(this.hands[0]);
 	}
 
 	/** コンピューターが判断に使うカウント */

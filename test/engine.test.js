@@ -13,7 +13,7 @@ const { Hand } = require('../dst/engine/hand.js');
 const { countingValue, isBalanced } = require('../dst/engine/counting.js');
 const { CpuSeat, countingBet } = require('../dst/engine/cpu.js');
 
-// What go_trumpcards 33bf1406c answers to the same deck and commands.
+// What go_trumpcards 033453975 answers to the same deck and commands.
 // GO_BLACKJACK names a larger recording to replay instead.
 const recording = process.env.GO_BLACKJACK || path.join(root, 'test/fixtures/go-blackjack.json');
 const { base, strategy, games } = JSON.parse(fs.readFileSync(recording, 'utf8'));
@@ -290,7 +290,6 @@ test('KO has no true count', () => {
 });
 
 test('a split that runs out of cards leaves the count as it was, with counting off as well', () => {
-  // go_trumpcards changes the count here even with counting off. That is a bug, and is not copied.
   const { exec } = start(['s8', 'h10', 'c8', 'h7', 'd5']);
   exec('bet', 10);
   assert.equal(exec('split').message, 'deck exhausted');
@@ -298,7 +297,6 @@ test('a split that runs out of cards leaves the count as it was, with counting o
 });
 
 test('a second split that runs out of cards still leaves a hand from a split', () => {
-  // go_trumpcards forgets the first split here, and then allows to double down. That is a bug, and is not copied.
   const { exec } = start(['s8', 'h10', 'c8', 'h7', 'd8', 'd5']);
   exec('toggledas');
   exec('bet', 10);

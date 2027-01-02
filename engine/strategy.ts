@@ -21,6 +21,11 @@ export const Advice = {
 	doubleOrStand: 7,
 } as const;
 
+/** サレンダーできない手札で、代わりに選ぶ操作を返します。 */
+export function unavailableSurrenderAdvice(hand: Hand): number {
+	return hand.score >= 17 ? Advice.stand : Advice.hit;
+}
+
 /** 列はディーラーの 2,3,...,10,A、行はペア値 1..10 です。 */
 const pairTable = [
 	'4444444444',

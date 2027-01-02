@@ -1,6 +1,6 @@
 'use strict';
 
-// Open the built site in a real browser, so that an update of a library that breaks the page fails here.
+// Open the built site in a real browser, so that an update of a library or of the Go screen that breaks the page fails here.
 const { test, before, after, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -9,7 +9,9 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 
 const site = path.join(__dirname, '..', '_site');
-const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png' };
+// GitHub Pages serves the site from a folder, so a path that starts at the root fails there.
+const base = '/typescript_trumpcards/';
+const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg' };
 
 let server;
 let origin;
@@ -20,8 +22,8 @@ let problems;
 before(async () => {
   server = http.createServer((request, response) => {
     const name = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
-    const file = path.join(site, name === '/' ? 'index.html' : name);
-    fs.readFile(file, (error, body) => {
+    const file = path.join(site, name === base ? 'index.html' : name.slice(base.length));
+    fs.readFile(name.startsWith(base) ? file : '', (error, body) => {
       response.writeHead(error ? 404 : 200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' });
       response.end(body);
     });
@@ -36,15 +38,18 @@ after(async () => {
 });
 
 beforeEach(async () => {
-  page = await browser.newPage({ reducedMotion: 'reduce' });
-  page.setDefaultTimeout(10_000);
+  page = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: 1280, height: 900 } });
+  page.setDefaultTimeout(5_000);
   problems = [];
   // Web fonts come from another server, whose failures say nothing about this site.
-  await page.route((url) => url.origin !== origin, (route) => route.fulfill({ contentType: 'text/css', body: '' }));
+  await page.route((url) => /^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname), (route) => route.fulfill({ contentType: 'text/css', body: '' }));
+  page.on('request', (request) => {
+    const { protocol, hostname, origin: from } = new URL(request.url());
+    if (/^http/.test(protocol) && from !== origin && !hostname.startsWith('fonts.')) problems.push(`request to ${request.url()}`);
+  });
   page.on('response', (response) => response.status() >= 400 && problems.push(`${response.status()} ${response.url()}`));
   page.on('pageerror', (error) => problems.push(String(error)));
   page.on('console', (message) => message.type() === 'error' && problems.push(message.text()));
-  await page.goto(origin);
 });
 afterEach(async () => {
   await page.close();
@@ -52,157 +57,98 @@ afterEach(async () => {
 });
 
 const button = (name) => page.getByRole('button', { name, exact: true });
-const cards = () => page.locator('.trumpcards_field img');
-const waitForCards = async (count) => {
-  await page.waitForFunction((n) => {
-    const images = [...document.querySelectorAll('.trumpcards_field img')];
-    return images.length === n && images.every((image) => image.complete && image.naturalWidth > 0);
-  }, count);
+/** Opens the page with every random number fixed, which fixes the deck, and closes the offer of a tutorial. */
+const open = async (random) => {
+  if (random !== undefined) await page.addInitScript((value) => { Math.random = () => value; }, random);
+  await page.goto(origin + base);
+  await button('スキップ').click();
+  await button('スキップ').waitFor({ state: 'hidden' });
 };
-/** Deals these values to the player and the dealer in place of the shuffled hands. */
-const deal = (player, dealer) => page.evaluate((hands) => {
-  for (const [name, values] of Object.entries(hands)) {
-    const owner = blackJack[name];
-    owner.setCards(values.map((value) => {
-      const card = new Card();
-      card.setType(1);
-      card.setValue(value);
-      return card;
-    }));
-    owner.setCardsCnt(values.length);
-  }
-  setUi();
-}, { player, dealer });
-const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-const openSettings = async () => {
-  await button('設定').click();
-  await button('適用').waitFor({ state: 'visible' });
-};
-const chooseTheme = async (name) => {
-  await openSettings();
-  await page.locator('#theme').getByText(name, { exact: true }).click();
-  await button('適用').click();
-  await button('適用').waitFor({ state: 'hidden' });
-};
+const waitForCards = (names) => page.waitForFunction((expected) => {
+  const images = [...document.querySelectorAll('img[src*="images/"]')];
+  return images.every((image) => image.complete && image.naturalWidth > 0)
+    && JSON.stringify(images.map((image) => image.src.match(/(\w+)\.png$/)[1])) === JSON.stringify(expected);
+}, names);
 
-test('the first deal shows two cards each and hides one of the dealer', async () => {
-  await waitForCards(4);
-  assert.equal(await page.locator('.trumpcards_field img[src$="z01.png"]').count(), 1);
+test('a bet deals two cards each, and hides one of the dealer', async () => {
+  await open(0);
+  await button('ベット').click();
+  await waitForCards(['s03', 'z01', 's02', 's04']);
 });
 
 test('hit adds a card to the player', async () => {
-  await deal([2, 3], [10, 7]);
+  await open(0);
+  await button('ベット').click();
   await button('ヒット').click();
-  await waitForCards(5);
+  await waitForCards(['s03', 'z01', 's02', 's04', 's06']);
 });
 
-for (const [player, dealer, message] of [
-  [[10, 10], [10, 9], 'あなたの勝ちです。'],
-  [[10, 9], [10, 9], '引き分けです。'],
-  [[10, 8], [10, 9], 'あなたの負けです。'],
+for (const [random, dealer, player, message, change] of [
+  [0.12, ['c04', 'h08', 'd03', 'd11'], ['s09', 'c12'], 'あなたの勝ちです。', '+10'],
+  [0.08, ['c12', 'd11'], ['s13', 'h12'], '引き分けです。', '±0'],
+  [0, ['s03', 's05', 's06', 's07'], ['s02', 's04'], 'あなたの負けです。', '-10'],
 ]) {
   test(`stand with ${player} against ${dealer} says ${message}`, async () => {
-    await deal(player, dealer);
-    const dialog = page.waitForEvent('dialog').then(async (shown) => {
-      const text = shown.message();
-      await shown.accept();
-      return text;
-    });
+    await open(random);
+    await button('ベット').click();
+    await waitForCards([dealer[0], 'z01', ...player]);
     await button('スタンド').click();
-    assert.equal(await dialog, message);
-    await waitForCards(4);
-    assert.equal(await page.locator('.trumpcards_field img[src$="z01.png"]').count(), 0);
-    await button('リセット').click();
-    await waitForCards(4);
-    assert.equal(await page.locator('.trumpcards_field img[src$="z01.png"]').count(), 1);
+    await waitForCards([...dealer, ...player]);
+    await page.getByText(message, { exact: true }).first().waitFor();
+    assert.ok((await page.getByTestId('round-net-change').textContent()).includes(change));
+    await button('次のゲーム').click();
+    await button('確認').click();
+    await button('ベット').waitFor();
+    // The chips carry over to the next round, and the cards are gone.
+    await page.getByText(`プレイヤー: ${1000 + Number(change.replace('±', ''))} チップ`).first().waitFor();
+    await waitForCards([]);
   });
 }
 
-test('cards sit side by side, and fit a phone', async () => {
-  await deal([2, 3], [10, 7]);
-  await waitForCards(4);
-  const box = async (index) => cards().nth(index).boundingBox();
-  await page.setViewportSize({ width: 1280, height: 900 });
-  assert.equal(Math.round((await box(0)).width), 200);
-  assert.equal(Math.round((await box(0)).height), 300);
-  await page.setViewportSize({ width: 390, height: 780 });
-  const [first, second] = [await box(0), await box(1)];
-  assert.equal(first.y, second.y);
-  assert.ok(first.x + first.width <= second.x, 'cards must not overlap');
-  assert.ok(second.x + second.width <= 390, 'cards must stay on the screen');
-});
-
-test('a theme changes the page', async () => {
-  const dark = await background();
-  await chooseTheme('Flatly');
-  await page.waitForFunction((old) => getComputedStyle(document.body).backgroundColor !== old, dark);
-});
-
-test('every theme in the menu loads its own style', async () => {
-  const names = await page.locator('#theme input').evaluateAll((inputs) => inputs.map((input) => input.value));
-  assert.ok(names.length >= 17);
-  for (const name of names) {
-    await chooseTheme(name);
-    await page.waitForFunction((theme) => {
-      const sheets = [...document.styleSheets].filter((sheet) => /\/theme\//.test(sheet.href || ''));
-      return sheets.length === 1 && sheets[0].href.toLowerCase().includes(`/${theme.toLowerCase()}/`) && sheets[0].cssRules.length > 0;
-    }, name);
-  }
-});
-
-test('a theme survives a reload', async () => {
-  await chooseTheme('Flatly');
-  await page.waitForFunction(() => [...document.styleSheets].some((sheet) => /\/flatly\//i.test(sheet.href || '')));
-  const light = await background();
-  await page.reload();
-  await waitForCards(4);
-  await page.waitForFunction((color) => getComputedStyle(document.body).backgroundColor === color, light);
-  await openSettings();
-  assert.equal(await page.locator('#theme input:checked').inputValue(), 'Flatly');
-});
-
-// Bootswatch 5 renamed these themes, and a browser may still hold an old name or a broken value.
-for (const [saved, shown] of [['Paper', 'Materia'], ['Readable', 'Litera'], ['NoSuchTheme', 'Darkly']]) {
-  test(`the saved theme ${saved} opens as ${shown}`, async () => {
-    await page.evaluate((theme) => localStorage.setItem('blackJack', JSON.stringify({ theme })), saved);
-    await page.reload();
-    await waitForCards(4);
-    await openSettings();
-    assert.equal(await page.locator('#theme input:checked').inputValue(), shown);
-    assert.equal(await page.evaluate((theme) => [...document.styleSheets].filter((sheet) => (sheet.href || '').includes(`/theme/${theme}/`)).length, shown.toLowerCase()), 1);
-  });
-}
-
-test('the default button and apply bring back Darkly', async () => {
-  const dark = await background();
-  await chooseTheme('Flatly');
-  await page.waitForFunction((old) => getComputedStyle(document.body).backgroundColor !== old, dark);
-  await openSettings();
-  await button('デフォルト設定').click();
-  await button('適用').click();
-  await page.waitForFunction((color) => getComputedStyle(document.body).backgroundColor === color, dark);
-});
-
-test('the settings do not announce the result again', async () => {
-  await deal([10, 10], [10, 9]);
-  const messages = [];
-  page.on('dialog', async (dialog) => { messages.push(dialog.message()); await dialog.accept(); });
+test('the log of a finished round opens', async () => {
+  await open(0);
+  await button('ベット').click();
   await button('スタンド').click();
-  await waitForCards(4);
-  await chooseTheme('Flatly');
-  await openSettings();
-  await button('キャンセル').click();
-  await button('適用').waitFor({ state: 'hidden' });
-  assert.deepEqual(messages, ['あなたの勝ちです。']);
+  await button('棋譜を見る').click();
+  await page.getByText('スタンド', { exact: false }).first().waitFor();
 });
 
-test('cancel keeps the theme', async () => {
-  const before = await background();
-  await openSettings();
-  await page.locator('#theme').getByText('Flatly', { exact: true }).click();
-  await button('キャンセル').click();
-  await button('適用').waitFor({ state: 'hidden' });
-  assert.equal(await background(), before);
-  await openSettings();
-  assert.equal(await page.locator('#theme input:checked').inputValue(), 'Darkly');
+test('the manual opens with its diagram', async () => {
+  await open();
+  await button('マニュアル').click();
+  const manual = page.getByRole('dialog');
+  await manual.getByRole('heading').first().waitFor();
+  await manual.locator('svg[id^="mermaid"], svg[aria-roledescription]').first().waitFor({ state: 'attached' });
 });
+
+test('the language changes and survives a reload', async () => {
+  await open();
+  await button('Switch to English').click();
+  await button('Bet').waitFor();
+  assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+  await page.reload();
+  await button('Bet').waitFor();
+});
+
+test('the sound button mutes, and the choice survives a reload', async () => {
+  await open();
+  await button('サウンドをオフにする').click();
+  await button('サウンドをオンにする').waitFor();
+  await page.reload();
+  await button('サウンドをオンにする').waitFor();
+});
+
+for (const [width, height] of [[1280, 900], [390, 780]]) {
+  test(`the table fills a ${width}x${height} screen without scrolling sideways`, async () => {
+    await page.setViewportSize({ width, height });
+    await open(0);
+    await button('ベット').click();
+    await waitForCards(['s03', 'z01', 's02', 's04']);
+    const main = await page.getByRole('main').boundingBox();
+    assert.equal(Math.round(main.y + main.height), height);
+    assert.equal(Math.round(main.width), width);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    const { y, height: tall } = await button('スタンド').boundingBox();
+    assert.ok(y >= 0 && y + tall <= height, 'the buttons must be on the screen');
+  });
+}

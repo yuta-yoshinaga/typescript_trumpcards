@@ -88,6 +88,13 @@ run block npm_failure 'git commit -m x'
 run block dynamic_cd_failure 'cd "$PWD" && git commit -am x'
 unset FAIL_NPM
 # Every requested path category independently triggers the gate.
+git read-tree --empty
+printf 'const view = () => null\n' > "$PROJECT/component.tsx"
+git -C "$PROJECT" add component.tsx
+: > "$CALL_LOG"
+run pass trigger_tsx 'git commit -m x'
+[ "$(wc -l < "$CALL_LOG")" -eq 3 ] || { echo 'FAIL not exactly three scripts ran for tsx'; fail=1; }
+
 for path in biome.json tsconfig.json; do
   git read-tree --empty
   mkdir -p "$(dirname "$path")"

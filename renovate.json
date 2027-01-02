@@ -68,18 +68,6 @@
       "groupName": "pages actions",
       "groupSlug": "pages-actions",
       "automerge": false
-    },
-    {
-      "matchPackageNames": [
-        "bootstrap",
-        "bootswatch"
-      ],
-      "groupName": "bootstrap",
-      "groupSlug": "bootstrap",
-      "matchUpdateTypes": [
-        "major"
-      ],
-      "description": "The themes are built on Bootstrap, so a major version must move together"
     }
   ]
 }
